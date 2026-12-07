@@ -12,10 +12,11 @@ export function getServerApiUrl(): string {
 
 export function getAuthSecret(): string {
   const secret = process.env.NEXTAUTH_SECRET?.trim();
-  if (!secret && process.env.NODE_ENV === "production") {
+  const isBuildPhase = process.env.NEXT_PHASE === "phase-production-build";
+  if (!secret && process.env.NODE_ENV === "production" && !isBuildPhase) {
     throw new Error("FATAL: NEXTAUTH_SECRET não está configurado em produção.");
   }
-  return secret || "rotardv-dev-only-nextauth-secret-change-me";
+  return secret || "rotardv-build-or-dev-placeholder-secret";
 }
 
 export function isGoogleAuthEnabled(): boolean {

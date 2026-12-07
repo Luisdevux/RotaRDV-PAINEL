@@ -113,189 +113,200 @@ async function fetchLatestUserProfile(token: JWT): Promise<JWT> {
   }
 }
 
-const providers: NextAuthOptions["providers"] = [
-  CredentialsProvider({
-    name: "Credenciais",
-    credentials: {
-      email: { label: "E-mail", type: "email" },
-      senha: { label: "Senha", type: "password" },
-    },
-    async authorize(credentials) {
-      const email = credentials?.email?.trim().toLowerCase() ?? "";
-      const senha = credentials?.senha ?? "";
-      if (!email || !senha) {
-        throw new Error("Informe e-mail e senha para entrar.");
-      }
+function buildProviders(): NextAuthOptions["providers"] {
+  const providers: NextAuthOptions["providers"] = [
+    CredentialsProvider({
+      name: "Credenciais",
+      credentials: {
+        email: { label: "E-mail", type: "email" },
+        senha: { label: "Senha", type: "password" },
+      },
+      async authorize(credentials) {
+        const email = credentials?.email?.trim().toLowerCase() ?? "";
+        const senha = credentials?.senha ?? "";
+        if (!email || !senha) {
+          throw new Error("Informe e-mail e senha para entrar.");
+        }
 
-      const res = await fetch(`${getServerApiUrl()}/login`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email, senha }),
-        cache: "no-store",
-      });
+        const res = await fetch(`${getServerApiUrl()}/login`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ email, senha }),
+          cache: "no-store",
+        });
 
-      const json = (await res.json().catch(() => ({}))) as {
-        message?: string;
-        errors?: Array<{ message?: string }>;
-        data?: { user?: Record<string, unknown> };
-      };
+        const json = (await res.json().catch(() => ({}))) as {
+          message?: string;
+          errors?: Array<{ message?: string }>;
+          data?: { user?: Record<string, unknown> };
+        };
 
-      if (!res.ok) {
-        throw new Error(extractApiError(json, "E-mail ou senha inválidos."));
-      }
+        if (!res.ok) {
+          throw new Error(extractApiError(json, "E-mail ou senha inválidos."));
+        }
 
-      const u = json.data?.user;
-      if (!u) {
-        throw new Error("Resposta inválida do servidor de autenticação.");
-      }
+        const u = json.data?.user;
+        if (!u) {
+          throw new Error("Resposta inválida do servidor de autenticação.");
+        }
 
-      const role = normalizeRole(u.role);
-      if (!ALLOWED_PANEL_ROLES.has(role)) {
-        throw new Error(
-          "Acesso restrito: contas de motorista devem utilizar o aplicativo mobile RotaRDV.",
-        );
-      }
+        const role = normalizeRole(u.role);
+        if (!ALLOWED_PANEL_ROLES.has(role)) {
+          throw new Error(
+            "Acesso restrito: contas de motorista devem utilizar o aplicativo mobile RotaRDV.",
+          );
+        }
 
-      const accessToken = String(u.accessToken || u.accesstoken || "");
-      const refreshToken = String(u.refreshtoken || "");
-      if (!accessToken || !refreshToken) {
-        throw new Error("Falha ao receber credenciais de sessão da API.");
-      }
+        const accessToken = String(u.accessToken || u.accesstoken || "");
+        const refreshToken = String(u.refreshtoken || "");
+        if (!accessToken || !refreshToken) {
+          throw new Error("Falha ao receber credenciais de sessão da API.");
+        }
 
-      return {
-        id: String(u._id || ""),
-        nome: String(u.nome || email),
-        email: String(u.email || email),
-        role,
-        isAdmin: role === "admin" || role === "superAdmin",
-        empresa_id: u.empresa_id ? String(u.empresa_id) : null,
-        foto_perfil: String(u.foto_perfil || ""),
-        status: u.status === "inativo" ? "inativo" : "ativo",
-        authProvider: u.authProvider === "google" ? "google" : "local",
-        accessToken,
-        refreshToken,
-      };
-    },
-  }),
-];
-
-if (isGoogleAuthEnabled()) {
-  providers.push(
-    GoogleProvider({
-      clientId: process.env.GOOGLE_CLIENT_ID!.trim(),
-      clientSecret: process.env.GOOGLE_CLIENT_SECRET!.trim(),
+        return {
+          id: String(u._id || ""),
+          nome: String(u.nome || email),
+          email: String(u.email || email),
+          role,
+          isAdmin: role === "admin" || role === "superAdmin",
+          empresa_id: u.empresa_id ? String(u.empresa_id) : null,
+          foto_perfil: String(u.foto_perfil || ""),
+          status: u.status === "inativo" ? "inativo" : "ativo",
+          authProvider: u.authProvider === "google" ? "google" : "local",
+          accessToken,
+          refreshToken,
+        };
+      },
     }),
-  );
+  ];
+
+  if (isGoogleAuthEnabled()) {
+    providers.push(
+      GoogleProvider({
+        clientId: process.env.GOOGLE_CLIENT_ID!.trim(),
+        clientSecret: process.env.GOOGLE_CLIENT_SECRET!.trim(),
+      }),
+    );
+  }
+
+  return providers;
 }
 
-export const authOptions: NextAuthOptions = {
-  secret: getAuthSecret(),
-  session: {
-    strategy: "jwt",
-    maxAge: SESSION_MAX_AGE_SECONDS,
-  },
-  pages: {
-    signIn: "/login",
-    error: "/login",
-  },
-  providers,
-  callbacks: {
-    async signIn({ user, account }) {
-      if (account?.provider === "google") {
-        if (!account.id_token) return "/login?error=GoogleTokenAusente";
-        try {
-          const res = await fetch(`${getServerApiUrl()}/google`, {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ idToken: account.id_token }),
-            cache: "no-store",
-          });
-          const json = (await res.json().catch(() => ({}))) as {
-            data?: { user?: Record<string, unknown> };
-          };
-          if (!res.ok || !json.data?.user) {
-            return `/login?error=${res.status === 404 ? "ContaNaoEncontrada" : "GoogleAuthFalhou"}`;
+/**
+ * Monta as opções do NextAuth em tempo de execução (lazy), garantindo que:
+ * 1. O build Docker/CI funcione sem precisar de segredos em tempo de build;
+ * 2. Variáveis injetadas em runtime (NEXTAUTH_SECRET, GOOGLE_CLIENT_ID/SECRET) sejam lidas dinamicamente.
+ */
+export function getAuthOptions(): NextAuthOptions {
+  return {
+    secret: getAuthSecret(),
+    session: {
+      strategy: "jwt",
+      maxAge: SESSION_MAX_AGE_SECONDS,
+    },
+    pages: {
+      signIn: "/login",
+      error: "/login",
+    },
+    providers: buildProviders(),
+    callbacks: {
+      async signIn({ user, account }) {
+        if (account?.provider === "google") {
+          if (!account.id_token) return "/login?error=GoogleTokenAusente";
+          try {
+            const res = await fetch(`${getServerApiUrl()}/google`, {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ idToken: account.id_token }),
+              cache: "no-store",
+            });
+            const json = (await res.json().catch(() => ({}))) as {
+              data?: { user?: Record<string, unknown> };
+            };
+            if (!res.ok || !json.data?.user) {
+              return `/login?error=${res.status === 404 ? "ContaNaoEncontrada" : "GoogleAuthFalhou"}`;
+            }
+            const u = json.data.user;
+            const role = normalizeRole(u.role);
+            if (!ALLOWED_PANEL_ROLES.has(role)) {
+              return "/login?error=MotoristaRestrito";
+            }
+            user.id = String(u._id || "");
+            user.nome = String(u.nome || user.name || "");
+            user.email = String(u.email || user.email || "");
+            user.role = role;
+            user.isAdmin = role === "admin" || role === "superAdmin";
+            user.empresa_id = u.empresa_id ? String(u.empresa_id) : null;
+            user.foto_perfil = String(u.foto_perfil || user.image || "");
+            user.status = u.status === "inativo" ? "inativo" : "ativo";
+            user.authProvider = "google";
+            user.accessToken = String(u.accessToken || u.accesstoken || "");
+            user.refreshToken = String(u.refreshtoken || "");
+            return true;
+          } catch {
+            return "/login?error=ApiIndisponivel";
           }
-          const u = json.data.user;
-          const role = normalizeRole(u.role);
-          if (!ALLOWED_PANEL_ROLES.has(role)) {
-            return "/login?error=MotoristaRestrito";
-          }
-          user.id = String(u._id || "");
-          user.nome = String(u.nome || user.name || "");
-          user.email = String(u.email || user.email || "");
-          user.role = role;
-          user.isAdmin = role === "admin" || role === "superAdmin";
-          user.empresa_id = u.empresa_id ? String(u.empresa_id) : null;
-          user.foto_perfil = String(u.foto_perfil || user.image || "");
-          user.status = u.status === "inativo" ? "inativo" : "ativo";
-          user.authProvider = "google";
-          user.accessToken = String(u.accessToken || u.accesstoken || "");
-          user.refreshToken = String(u.refreshtoken || "");
-          return true;
-        } catch {
-          return "/login?error=ApiIndisponivel";
         }
-      }
-      return true;
-    },
+        return true;
+      },
 
-    async jwt({ token, user, trigger }) {
-      if (user) {
-        return {
-          ...token,
-          id: user.id,
-          nome: user.nome,
-          email: user.email,
-          role: user.role,
-          isAdmin: user.isAdmin,
-          empresa_id: user.empresa_id,
-          foto_perfil: user.foto_perfil,
-          status: user.status,
-          authProvider: user.authProvider,
-          accessToken: user.accessToken,
-          refreshToken: user.refreshToken,
-          accessTokenExpires: decodeJwtExpirationMs(user.accessToken),
-          error: undefined,
+      async jwt({ token, user, trigger }) {
+        if (user) {
+          return {
+            ...token,
+            id: user.id,
+            nome: user.nome,
+            email: user.email,
+            role: user.role,
+            isAdmin: user.isAdmin,
+            empresa_id: user.empresa_id,
+            foto_perfil: user.foto_perfil,
+            status: user.status,
+            authProvider: user.authProvider,
+            accessToken: user.accessToken,
+            refreshToken: user.refreshToken,
+            accessTokenExpires: decodeJwtExpirationMs(user.accessToken),
+            error: undefined,
+          };
+        }
+
+        if (token.error === "RefreshAccessTokenError") {
+          return token;
+        }
+
+        let currentToken = token;
+        if (Date.now() >= (currentToken.accessTokenExpires || 0)) {
+          currentToken = await refreshApiTokenServer(currentToken);
+        }
+
+        if (trigger === "update" && currentToken.error !== "RefreshAccessTokenError") {
+          currentToken = await fetchLatestUserProfile(currentToken);
+        }
+
+        return currentToken;
+      },
+
+      /**
+       * SEGURANÇA BFF: NUNCA expõe accessToken nem refreshToken ao browser!
+       * Todas as chamadas à API passam pelo proxy server-side `/api/proxy/*`.
+       */
+      async session({ session, token }) {
+        session.user = {
+          id: token.id,
+          nome: token.nome,
+          email: token.email,
+          role: token.role,
+          isAdmin: token.isAdmin,
+          empresa_id: token.empresa_id,
+          foto_perfil: token.foto_perfil,
+          status: token.status,
+          authProvider: token.authProvider,
         };
-      }
-
-      if (token.error === "RefreshAccessTokenError") {
-        return token;
-      }
-
-      let currentToken = token;
-      if (Date.now() >= (currentToken.accessTokenExpires || 0)) {
-        currentToken = await refreshApiTokenServer(currentToken);
-      }
-
-      if (trigger === "update" && currentToken.error !== "RefreshAccessTokenError") {
-        currentToken = await fetchLatestUserProfile(currentToken);
-      }
-
-      return currentToken;
+        if (token.error) {
+          session.error = token.error;
+        }
+        return session;
+      },
     },
-
-    /**
-     * SEGURANÇA BFF: NUNCA expõe accessToken nem refreshToken ao browser!
-     * Todas as chamadas à API passam pelo proxy server-side `/api/proxy/*`.
-     */
-    async session({ session, token }) {
-      session.user = {
-        id: token.id,
-        nome: token.nome,
-        email: token.email,
-        role: token.role,
-        isAdmin: token.isAdmin,
-        empresa_id: token.empresa_id,
-        foto_perfil: token.foto_perfil,
-        status: token.status,
-        authProvider: token.authProvider,
-      };
-      if (token.error) {
-        session.error = token.error;
-      }
-      return session;
-    },
-  },
-};
+  };
+}

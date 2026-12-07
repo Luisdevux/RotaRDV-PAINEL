@@ -3,6 +3,8 @@ import { encode, getToken, type JWT } from "next-auth/jwt";
 import { getAuthSecret, getServerApiUrl } from "@/server/api-url";
 import { refreshApiTokenServer, SESSION_MAX_AGE_SECONDS } from "@/server/auth-options";
 
+export const dynamic = "force-dynamic";
+
 const ALLOWED_PREFIXES = new Set([
   "analytics",
   "empresas",
