@@ -1,28 +1,41 @@
-// src/app/layout.tsx
-
 import type { Metadata } from "next";
-import { Inter } from "next/font/google";
+import { Inter, JetBrains_Mono, Lexend } from "next/font/google";
+import { Providers } from "@/core/providers/Providers";
 import "./globals.css";
-import Providers from "@/providers";
 
-const inter = Inter({ subsets: ["latin"], variable: "--font-sans" });
+const inter = Inter({
+  subsets: ["latin"],
+  variable: "--font-inter",
+  display: "swap",
+});
+
+const lexend = Lexend({
+  subsets: ["latin"],
+  weight: ["400", "500", "600", "700"],
+  variable: "--font-lexend",
+  display: "swap",
+});
+
+const jetbrainsMono = JetBrains_Mono({
+  subsets: ["latin"],
+  variable: "--font-jetbrains-mono",
+  display: "swap",
+});
 
 export const metadata: Metadata = {
-  title: "RotaRDV - Painel de Gestão de Frotas e Despesas",
-  description: "Sistema inteligente de controle de viagens, abastecimentos e auditoria de despesas para transportadoras.",
-  icons: {
-    icon: "https://rota-rdv.web.fslab.dev/7c4bb021-7946-44b4-acc2-cdb9c29aadc2.jpeg",
-  },
+  title: "RotaRDV — Gestão Inteligente de Frota e Despesas de Viagens",
+  description:
+    "Plataforma corporativa de gestão de despesas rodoviárias, eficiência de frota, abastecimentos e auditoria fiscal.",
 };
 
-export default function RootLayout({
-  children,
-}: {
-  children: React.ReactNode;
-}) {
+export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="pt-BR" suppressHydrationWarning>
-      <body className={`${inter.className} min-h-screen bg-background antialiased`}>
+    <html
+      lang="pt-BR"
+      className={`${inter.variable} ${lexend.variable} ${jetbrainsMono.variable}`}
+      suppressHydrationWarning
+    >
+      <body>
         <Providers>{children}</Providers>
       </body>
     </html>

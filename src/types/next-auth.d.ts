@@ -1,46 +1,52 @@
-// src/types/next-auth.d.ts
-
-import { DefaultSession } from "next-auth";
-import { UserRole } from "./usuario";
+import type { UserRole } from "@/types/domain";
+import "next-auth";
+import "next-auth/jwt";
 
 declare module "next-auth" {
   interface Session {
-    accessToken?: string;
-    refreshToken?: string;
-    error?: string;
     user: {
       id: string;
-      role?: UserRole;
-      empresa_id?: string;
-      isAdmin?: boolean;
-      cpf?: string;
-      telefone?: string;
-    } & DefaultSession["user"];
+      nome: string;
+      email: string;
+      role: UserRole;
+      isAdmin: boolean;
+      empresa_id: string | null;
+      foto_perfil: string;
+      status: "ativo" | "inativo";
+      authProvider: "local" | "google";
+    };
+    error?: "RefreshAccessTokenError";
   }
 
   interface User {
     id: string;
-    role?: UserRole;
-    empresa_id?: string;
-    isAdmin?: boolean;
-    cpf?: string;
-    telefone?: string;
-    accessToken?: string;
-    refreshToken?: string;
+    nome: string;
+    email: string;
+    role: UserRole;
+    isAdmin: boolean;
+    empresa_id: string | null;
+    foto_perfil: string;
+    status: "ativo" | "inativo";
+    authProvider: "local" | "google";
+    accessToken: string;
+    refreshToken: string;
   }
 }
 
 declare module "next-auth/jwt" {
   interface JWT {
-    id?: string;
-    role?: UserRole;
-    empresa_id?: string;
-    isAdmin?: boolean;
-    cpf?: string;
-    telefone?: string;
-    accessToken?: string;
-    refreshToken?: string;
-    accessTokenExpires?: number;
-    error?: string;
+    id: string;
+    nome: string;
+    email: string;
+    role: UserRole;
+    isAdmin: boolean;
+    empresa_id: string | null;
+    foto_perfil: string;
+    status: "ativo" | "inativo";
+    authProvider: "local" | "google";
+    accessToken: string;
+    refreshToken: string;
+    accessTokenExpires: number;
+    error?: "RefreshAccessTokenError";
   }
 }

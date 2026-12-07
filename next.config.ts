@@ -4,18 +4,22 @@ import type { NextConfig } from "next";
 const nextConfig: NextConfig = {
   output: "standalone",
   outputFileTracingRoot: path.join(__dirname),
+  poweredByHeader: false,
   images: {
-    dangerouslyAllowSVG: true,
-    remotePatterns: [
+    unoptimized: true,
+  },
+  async headers() {
+    return [
       {
-        protocol: "http",
-        hostname: "**",
+        source: "/(.*)",
+        headers: [
+          { key: "X-Frame-Options", value: "DENY" },
+          { key: "X-Content-Type-Options", value: "nosniff" },
+          { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+          { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" },
+        ],
       },
-      {
-        protocol: "https",
-        hostname: "**",
-      },
-    ],
+    ];
   },
 };
 
