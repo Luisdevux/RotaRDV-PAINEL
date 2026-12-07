@@ -1,6 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getServerApiUrl } from "@/server/api-url";
 
+export const dynamic = "force-dynamic";
+
 const PUBLIC_PATHS = new Set(["signup", "recover", "password/reset", "health"]);
 
 async function handlePublic(

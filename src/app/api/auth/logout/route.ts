@@ -2,6 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { getToken } from "next-auth/jwt";
 import { getAuthSecret, getServerApiUrl } from "@/server/api-url";
 
+export const dynamic = "force-dynamic";
+
 /**
  * Revoga o refresh token diretamente no backend da API antes do signOut do NextAuth.
  */
