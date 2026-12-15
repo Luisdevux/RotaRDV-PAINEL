@@ -554,7 +554,7 @@ export default function MetasPage() {
                 <Input
                   value={form.origem_local}
                   onChange={(e) => setForm({ ...form, origem_local: e.target.value })}
-                  placeholder="Ex: Base Ipiranga"
+                  placeholder="Ex: Base / Terminal de Origem"
                 />
               </div>
               <div className="space-y-1">
@@ -562,7 +562,7 @@ export default function MetasPage() {
                 <Input
                   value={form.unidade_produtora}
                   onChange={(e) => setForm({ ...form, unidade_produtora: e.target.value })}
-                  placeholder="Ex: FS Sorriso, Inpasa Sinop"
+                  placeholder="Ex: Unidade Produtora / Ponto de Carga"
                 />
               </div>
             </div>

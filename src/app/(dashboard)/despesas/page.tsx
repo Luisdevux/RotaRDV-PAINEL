@@ -780,6 +780,26 @@ function DespesasContent() {
                                   NF {d.numero_nota}
                                 </Badge>
                               )}
+                              {d.origem_leitura && d.origem_leitura !== "MANUAL" && (
+                                <Badge
+                                  variant="info"
+                                  className="shrink-0 text-[10px]"
+                                  title={d.chave_nfe ? `Chave NF-e: ${d.chave_nfe}` : `Capturado via ${d.origem_leitura}`}
+                                >
+                                  {d.origem_leitura === "QR_CODE" ? "QR" : "OCR"}
+                                </Badge>
+                              )}
+                              {d.localizacao && typeof d.localizacao.latitude === "number" && (
+                                <a
+                                  href={`https://www.openstreetmap.org/?mlat=${d.localizacao.latitude}&mlon=${d.localizacao.longitude}#map=15/${d.localizacao.latitude}/${d.localizacao.longitude}`}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  title={`Local GPS da despesa: ${d.localizacao.latitude.toFixed(5)}, ${d.localizacao.longitude.toFixed(5)}`}
+                                  className="shrink-0 rounded-full border border-sky-500/30 bg-sky-500/10 px-1.5 py-0.5 text-[10px] font-semibold text-sky-700 hover:bg-sky-500/20 dark:text-sky-300"
+                                >
+                                  GPS
+                                </a>
+                              )}
                               {d.pago_pelo_motorista && (
                                 <Badge className="shrink-0 bg-amber-500/15 text-[10px] text-amber-700 dark:text-amber-300">
                                   Reembolso

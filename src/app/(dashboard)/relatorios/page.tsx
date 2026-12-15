@@ -455,7 +455,7 @@ export default function RelatoriosPage() {
               <Truck className="h-3.5 w-3.5" /> Eficiência da Frota
             </TabsTrigger>
             <TabsTrigger value="metas-ranking">
-              <Award className="h-3.5 w-3.5" /> Ranking &amp; Metas (MEDIA)
+              <Award className="h-3.5 w-3.5" /> Ranking &amp; Metas de Consumo
             </TabsTrigger>
             <TabsTrigger value="motoristas">
               <Users className="h-3.5 w-3.5" /> Motoristas
@@ -468,7 +468,7 @@ export default function RelatoriosPage() {
             </TabsTrigger>
           </TabsList>
 
-          {/* ABA METAS & RANKING DE MÉDIA (MEDIA.pdf) */}
+          {/* ABA METAS & RANKING DE MÉDIA */}
           <TabsContent value="metas-ranking" className="space-y-4">
             <Card>
               <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2 pb-2">
@@ -1102,7 +1102,7 @@ export default function RelatoriosPage() {
         </Tabs>
       )}
 
-      {/* Modal Planilha Mensal de Média do Motorista (MEDIA.pdf) */}
+      {/* Modal Planilha Mensal de Média do Motorista */}
       <Dialog open={Boolean(motoristaMensalId)} onOpenChange={(o) => !o && setMotoristaMensalId(null)}>
         <DialogContent className="max-h-[90vh] max-w-5xl overflow-y-auto">
           <DialogHeader>

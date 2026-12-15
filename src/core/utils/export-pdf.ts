@@ -37,7 +37,8 @@ function getFinalY(doc: jsPDF, fallback = 34): number {
  */
 async function loadLogoDataUrl(url?: string | null): Promise<string | null> {
   if (!url || typeof window === "undefined") return null;
-  if (url.startsWith("data:image/")) return url;
+  if (/^data:image\/(png|jpeg|jpg);base64,[A-Za-z0-9+/=]+$/.test(url)) return url;
+  if (!/^https?:\/\//i.test(url)) return null;
   try {
     const res = await fetch(url, { mode: "cors", cache: "force-cache" });
     if (!res.ok) return null;
@@ -340,10 +341,9 @@ export async function exportTripRdvPdf(viagem: Viagem, despesas: Despesa[], empr
 }
 
 /**
- * Emite o PDF oficial do Envelope de Abastecimentos (Página 1 — Frente) + Viagens Realizadas (Página 2 — Verso),
- * espelhando integralmente o Documento 38 da operação.
+ * Emite o PDF consolidado de Abastecimentos (Página 1 — Frente) + Viagens Realizadas (Página 2 — Verso).
  */
-export async function exportEnvelopeDoc38Pdf(envelope: EnvelopeReportResponse) {
+export async function exportEnvelopeConsolidadoPdf(envelope: EnvelopeReportResponse) {
   const doc = new jsPDF({ unit: "mm", format: "a4", orientation: "landscape" });
   const logoDataUrl = await loadLogoDataUrl(envelope.empresa?.foto_logo);
   const dec = envelope.cabecalho.casas_decimais_valor_litro || 4;
@@ -794,7 +794,7 @@ export async function exportMediaMensalMotoristaPdf(
   doc.save(`Media_Mensal_${safeName}_${data.periodo.ciclo_referencia || new Date().toISOString().slice(0, 10)}.pdf`);
 }
 
-export async function exportRdvLegalDoc62Pdf(ciclo: RdvCicloResponse) {
+export async function exportRdvJornadaPdf(ciclo: RdvCicloResponse) {
   const doc = new jsPDF({ orientation: "landscape", unit: "mm", format: "a4" });
   const empresaInfo: Empresa | null = ciclo.empresa
     ? {
@@ -813,7 +813,7 @@ export async function exportRdvLegalDoc62Pdf(ciclo: RdvCicloResponse) {
   const logoDataUrl = await loadLogoDataUrl(empresaInfo?.foto_logo);
   const params = ciclo.parametros_rdv;
 
-  // PÁGINA 1 — FRENTE: HORÁRIOS DE TRABALHO E DESCANSO (DOC 62)
+  // PÁGINA 1 — FRENTE: HORÁRIOS DE TRABALHO E DESCANSO
   drawHeader(
     doc,
     "RDV — CONTROLE DE JORNADA E TEMPO DE DIREÇÃO (FRENTE)",
@@ -1002,5 +1002,5 @@ export async function exportRdvLegalDoc62Pdf(ciclo: RdvCicloResponse) {
 
   drawFooter(doc);
   const safeMotorista = ciclo.motorista.nome.replace(/[^a-zA-Z0-9_-]/g, "_");
-  doc.save(`RDV_Legal_Doc62_${safeMotorista}_${ciclo.periodo.ciclo_referencia}.pdf`);
+  doc.save(`RDV_Controle_Jornada_${safeMotorista}_${ciclo.periodo.ciclo_referencia}.pdf`);
 }

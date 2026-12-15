@@ -41,7 +41,7 @@ import { apiClient, getApiErrorMessage } from "@/core/api/api-client";
 import { useTenant } from "@/core/providers/TenantProvider";
 import { queryKeys } from "@/core/query/query-client";
 import { cn } from "@/core/utils/cn";
-import { exportRdvLegalDoc62Pdf } from "@/core/utils/export-pdf";
+import { exportRdvJornadaPdf } from "@/core/utils/export-pdf";
 import { formatDate, formatDurationMinutes, formatKm, formatLiters } from "@/core/utils/format";
 import type {
   JornadaDiaria,
@@ -307,9 +307,9 @@ export default function RdvJornadaPage() {
               </Button>
             )}
             {data && (
-              <Button size="sm" onClick={() => void exportRdvLegalDoc62Pdf(data)}>
+              <Button size="sm" onClick={() => void exportRdvJornadaPdf(data)}>
                 <FileDown className="h-3.5 w-3.5" />
-                PDF Oficial (Doc 62)
+                Exportar PDF Oficial
               </Button>
             )}
           </>
@@ -485,7 +485,7 @@ export default function RdvJornadaPage() {
             <TabsContent value="frente">
               <Card>
                 <CardHeader>
-                  <CardTitle>Horários de Trabalho e Descanso (Frente Doc 62)</CardTitle>
+                  <CardTitle>Horários de Trabalho e Descanso</CardTitle>
                   <CardDescription>
                     Parâmetros ativos da empresa: Refeição mín. {data.parametros_rdv.refeicao_minima_minutos} min •
                     Interjornada {formatDurationMinutes(data.parametros_rdv.interjornada_minima_minutos)} • Máx.{" "}
@@ -625,7 +625,7 @@ export default function RdvJornadaPage() {
             <TabsContent value="verso">
               <Card>
                 <CardHeader>
-                  <CardTitle>Registro de Eventos Diários (Verso Doc 62)</CardTitle>
+                  <CardTitle>Registro de Eventos Diários</CardTitle>
                   <CardDescription>
                     Carregamentos, descargas, intervalos de direção, abastecimentos, posto fiscal e interrupções.
                   </CardDescription>
