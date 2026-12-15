@@ -27,6 +27,21 @@ export const queryKeys = {
     all: ["empresas"] as const,
     list: (params: Record<string, unknown>) => ["empresas", "list", params] as const,
     detail: (id: string) => ["empresas", "detail", id] as const,
+    config: (id: string) => ["empresas", "config", id] as const,
+  },
+  auditoria: {
+    all: ["auditoria"] as const,
+    list: (params: Record<string, unknown>) => ["auditoria", "list", params] as const,
+  },
+  metas: {
+    all: ["metas"] as const,
+    list: (params: Record<string, unknown>) => ["metas", "list", params] as const,
+    ranking: (params: Record<string, unknown>) => ["metas", "ranking", params] as const,
+  },
+  jornadas: {
+    all: ["jornadas"] as const,
+    list: (params: Record<string, unknown>) => ["jornadas", "list", params] as const,
+    fechamentos: (params: Record<string, unknown>) => ["rdv-fechamentos", params] as const,
   },
   viagens: {
     all: ["viagens"] as const,

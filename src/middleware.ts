@@ -1,16 +1,20 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { getToken } from "next-auth/jwt";
+import { getAuthSecret } from "@/server/api-url";
 
 const PUBLIC_AUTH_ROUTES = ["/login", "/cadastro", "/esqueci-senha", "/redefinir-senha"];
 const PROTECTED_PREFIXES = [
   "/dashboard",
   "/relatorios",
+  "/metas",
+  "/rdv-jornada",
   "/viagens",
   "/despesas",
   "/veiculos",
   "/motoristas",
   "/empresas",
   "/equipe",
+  "/auditoria",
   "/administrativo",
   "/empresa",
   "/perfil",
@@ -29,8 +33,7 @@ export async function middleware(req: NextRequest) {
     return NextResponse.next();
   }
 
-  const secret =
-    process.env.NEXTAUTH_SECRET?.trim() || "rotardv-dev-only-nextauth-secret-change-me";
+  const secret = getAuthSecret();
   const token = await getToken({ req, secret });
 
   const isSessionValid = Boolean(

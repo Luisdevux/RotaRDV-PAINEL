@@ -1,11 +1,14 @@
 import {
   BarChart3,
   Building2,
+  ClipboardCheck,
+  History,
   LayoutDashboard,
   Receipt,
   Route,
   Settings,
   ShieldCheck,
+  Target,
   Truck,
   UserCircle,
   Users,
@@ -62,6 +65,18 @@ export const NAV_SECTIONS: NavSection[] = [
         icon: Receipt,
         keywords: ["abastecimento", "diesel", "arla", "pedagio", "manutencao", "comprovante", "nota"],
       },
+      {
+        label: "Metas de Média",
+        path: "/metas",
+        icon: Target,
+        keywords: ["media", "meta", "economia", "ranking", "rotas", "eixos", "combustivel"],
+      },
+      {
+        label: "RDV Jornada (CLT)",
+        path: "/rdv-jornada",
+        icon: ClipboardCheck,
+        keywords: ["jornada", "ponto", "lei 13103", "assinatura", "sha256", "eventos", "diario"],
+      },
     ],
   },
   {
@@ -103,7 +118,13 @@ export const NAV_SECTIONS: NavSection[] = [
         label: "Config. da Empresa",
         path: "/empresa/configuracoes",
         icon: Settings,
-        keywords: ["logo", "endereco", "viacep", "razao social", "dados"],
+        keywords: ["logo", "endereco", "viacep", "razao social", "dados", "ciclo", "eixos", "clt"],
+      },
+      {
+        label: "Auditoria",
+        path: "/auditoria",
+        icon: History,
+        keywords: ["log", "historico", "rastreabilidade", "alteracoes", "seguranca"],
       },
       {
         label: "Meu Perfil",

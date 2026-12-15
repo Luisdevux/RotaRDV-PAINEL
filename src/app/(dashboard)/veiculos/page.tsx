@@ -47,7 +47,7 @@ import type { FuelType, PaginatedResponse, Veiculo } from "@/types/domain";
 export default function VeiculosPage() {
   const qc = useQueryClient();
   const confirm = useConfirm();
-  const { activeEmpresaId, isReady } = useTenant();
+  const { activeEmpresaId, activeEmpresa, incluirFiliais, isReady } = useTenant();
 
   const [busca, setBusca] = React.useState("");
   const debouncedBusca = useDebounce(busca, 300);
@@ -60,6 +60,12 @@ export default function VeiculosPage() {
   const [editing, setEditing] = React.useState<Veiculo | null>(null);
   const [modelo, setModelo] = React.useState("");
   const [placa, setPlaca] = React.useState("");
+  const [numeroFrota, setNumeroFrota] = React.useState("");
+  const [configuracaoEixos, setConfiguracaoEixos] = React.useState("");
+  const [quantidadeEixos, setQuantidadeEixos] = React.useState("");
+  const [capacidadeCargaM3, setCapacidadeCargaM3] = React.useState("");
+  const [capacidadeCargaLitros, setCapacidadeCargaLitros] = React.useState("");
+  const [capacidadeCargaKg, setCapacidadeCargaKg] = React.useState("");
   const [combustivel, setCombustivel] = React.useState<FuelType>("DIESEL_S10");
   const [tanque, setTanque] = React.useState("400");
   const [arla, setArla] = React.useState("100");
@@ -70,19 +76,31 @@ export default function VeiculosPage() {
   const [reboquePlacas, setReboquePlacas] = React.useState<string[]>([]);
   const [novaPlacaReboque, setNovaPlacaReboque] = React.useState("");
 
+  const eixosDisponiveis = React.useMemo(
+    () =>
+      activeEmpresa?.configuracoes?.combustivel?.configuracoes_eixos?.length
+        ? activeEmpresa.configuracoes.combustivel.configuracoes_eixos
+        : [
+            { codigo: "7_EIXOS", label: "7 Eixos", eixos: 7 },
+            { codigo: "9_EIXOS", label: "9 Eixos", eixos: 9 },
+          ],
+    [activeEmpresa],
+  );
+
   React.useEffect(() => {
     setPage(1);
-  }, [debouncedBusca, status, activeEmpresaId]);
+  }, [debouncedBusca, status, activeEmpresaId, incluirFiliais]);
 
   const listParams = React.useMemo(
     () => ({
       empresa_id: activeEmpresaId || undefined,
+      incluir_filiais: incluirFiliais ? "true" : undefined,
       busca: debouncedBusca || undefined,
       status: status || undefined,
       page,
       limite,
     }),
-    [activeEmpresaId, debouncedBusca, status, page, limite],
+    [activeEmpresaId, incluirFiliais, debouncedBusca, status, page, limite],
   );
 
   const veiculosQuery = useQuery({
@@ -95,6 +113,12 @@ export default function VeiculosPage() {
     setEditing(null);
     setModelo("");
     setPlaca("");
+    setNumeroFrota("");
+    setConfiguracaoEixos("");
+    setQuantidadeEixos("");
+    setCapacidadeCargaM3("");
+    setCapacidadeCargaLitros("");
+    setCapacidadeCargaKg("");
     setCombustivel("DIESEL_S10");
     setTanque("400");
     setArla("100");
@@ -111,6 +135,12 @@ export default function VeiculosPage() {
     setEditing(v);
     setModelo(v.modelo);
     setPlaca(v.placa);
+    setNumeroFrota(v.numero_frota ?? "");
+    setConfiguracaoEixos(v.configuracao_eixos ?? "");
+    setQuantidadeEixos(v.quantidade_eixos != null ? String(v.quantidade_eixos) : "");
+    setCapacidadeCargaM3(v.capacidade_carga_m3 != null ? String(v.capacidade_carga_m3) : "");
+    setCapacidadeCargaLitros(v.capacidade_carga_litros != null ? String(v.capacidade_carga_litros) : "");
+    setCapacidadeCargaKg(v.capacidade_carga_kg != null ? String(v.capacidade_carga_kg) : "");
     setCombustivel(v.combustivel_preferencial);
     setTanque(String(v.capacidade_tanque ?? 400));
     setArla(v.capacidade_arla != null ? String(v.capacidade_arla) : "");
@@ -133,6 +163,12 @@ export default function VeiculosPage() {
       const payload: Record<string, unknown> = {
         modelo: modelo.trim(),
         placa: maskPlate(placa),
+        numero_frota: numeroFrota.trim(),
+        configuracao_eixos: configuracaoEixos.trim(),
+        quantidade_eixos: quantidadeEixos.trim() ? Number(quantidadeEixos) : null,
+        capacidade_carga_m3: capacidadeCargaM3.trim() ? Number(capacidadeCargaM3) : null,
+        capacidade_carga_litros: capacidadeCargaLitros.trim() ? Number(capacidadeCargaLitros) : null,
+        capacidade_carga_kg: capacidadeCargaKg.trim() ? Number(capacidadeCargaKg) : null,
         combustivel_preferencial: combustivel,
         capacidade_tanque: Number(tanque) || 400,
         capacidade_arla: arla.trim() ? Number(arla) : null,
@@ -349,9 +385,19 @@ export default function VeiculosPage() {
                           <div className="flex items-center gap-3">
                             <MercosulPlate plate={v.placa} />
                             <div>
-                              <div className="font-semibold text-foreground">{v.modelo}</div>
+                              <div className="flex items-center gap-1.5 font-semibold text-foreground">
+                                <span>{v.modelo}</span>
+                                {v.numero_frota && (
+                                  <Badge variant="secondary" className="font-mono text-[10px]">
+                                    Frota {v.numero_frota}
+                                  </Badge>
+                                )}
+                              </div>
                               <div className="text-xs text-muted-foreground">
                                 Ano {v.ano_fabricacao || "—"}
+                                {v.quantidade_eixos ? ` • ${v.quantidade_eixos} eixos` : ""}
+                                {v.capacidade_carga_m3 ? ` • ${v.capacidade_carga_m3} m³` : ""}
+                                {v.capacidade_carga_litros ? ` • ${v.capacidade_carga_litros.toLocaleString("pt-BR")} L` : ""}
                               </div>
                             </div>
                           </div>
@@ -478,12 +524,86 @@ export default function VeiculosPage() {
                 />
               </div>
               <div className="space-y-1">
+                <label className="font-medium text-muted-foreground">Nº da Frota</label>
+                <Input
+                  value={numeroFrota}
+                  onChange={(e) => setNumeroFrota(e.target.value)}
+                  placeholder="Ex: 68"
+                  className="font-mono"
+                />
+              </div>
+              <div className="space-y-1 sm:col-span-2">
                 <label className="font-medium text-muted-foreground">Modelo *</label>
                 <Input
                   required
                   value={modelo}
                   onChange={(e) => setModelo(e.target.value)}
                   placeholder="Volvo FH 540 6x4"
+                />
+              </div>
+              <div className="space-y-1">
+                <label className="font-medium text-muted-foreground">Configuração de Eixos (Metas)</label>
+                <SelectField
+                  value={configuracaoEixos}
+                  onChange={(e) => {
+                    const cod = e.target.value;
+                    setConfiguracaoEixos(cod);
+                    const found = eixosDisponiveis.find((x) => x.codigo === cod);
+                    if (found) setQuantidadeEixos(String(found.eixos));
+                  }}
+                >
+                  <option value="">Não definida</option>
+                  {eixosDisponiveis.map((eixo) => (
+                    <option key={eixo.codigo} value={eixo.codigo}>
+                      {eixo.label} ({eixo.eixos} eixos)
+                    </option>
+                  ))}
+                </SelectField>
+              </div>
+              <div className="space-y-1">
+                <label className="font-medium text-muted-foreground">Qtd. Eixos</label>
+                <Input
+                  type="number"
+                  min={2}
+                  max={20}
+                  value={quantidadeEixos}
+                  onChange={(e) => setQuantidadeEixos(e.target.value)}
+                  placeholder="Ex: 9"
+                  className="font-mono"
+                />
+              </div>
+              <div className="space-y-1">
+                <label className="font-medium text-muted-foreground">Capacidade Carga (m³)</label>
+                <Input
+                  type="number"
+                  step="0.1"
+                  min={0}
+                  value={capacidadeCargaM3}
+                  onChange={(e) => setCapacidadeCargaM3(e.target.value)}
+                  placeholder="Ex: 70"
+                  className="font-mono"
+                />
+              </div>
+              <div className="space-y-1">
+                <label className="font-medium text-muted-foreground">Capacidade Carga (Litros)</label>
+                <Input
+                  type="number"
+                  min={0}
+                  value={capacidadeCargaLitros}
+                  onChange={(e) => setCapacidadeCargaLitros(e.target.value)}
+                  placeholder="Ex: 66000"
+                  className="font-mono"
+                />
+              </div>
+              <div className="space-y-1">
+                <label className="font-medium text-muted-foreground">Capacidade Carga (Kg)</label>
+                <Input
+                  type="number"
+                  min={0}
+                  value={capacidadeCargaKg}
+                  onChange={(e) => setCapacidadeCargaKg(e.target.value)}
+                  placeholder="Opcional (carga seca)"
+                  className="font-mono"
                 />
               </div>
               <div className="space-y-1">

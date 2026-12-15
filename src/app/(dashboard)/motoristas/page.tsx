@@ -56,7 +56,7 @@ import type { PaginatedResponse, Usuario, Veiculo } from "@/types/domain";
 export default function MotoristasPage() {
   const qc = useQueryClient();
   const confirm = useConfirm();
-  const { activeEmpresaId, isReady } = useTenant();
+  const { activeEmpresaId, incluirFiliais, isReady } = useTenant();
 
   const [busca, setBusca] = React.useState("");
   const debouncedBusca = useDebounce(busca, 300);
@@ -74,6 +74,8 @@ export default function MotoristasPage() {
   const [email, setEmail] = React.useState("");
   const [cpf, setCpf] = React.useState("");
   const [cnh, setCnh] = React.useState("");
+  const [rg, setRg] = React.useState("");
+  const [matricula, setMatricula] = React.useState("");
   const [telefone, setTelefone] = React.useState("");
   const [senha, setSenha] = React.useState("");
   const [veiculoId, setVeiculoId] = React.useState("");
@@ -84,24 +86,25 @@ export default function MotoristasPage() {
 
   React.useEffect(() => {
     setPage(1);
-  }, [debouncedBusca, status, activeEmpresaId]);
+  }, [debouncedBusca, status, activeEmpresaId, incluirFiliais]);
 
   const listParams = React.useMemo(
     () => ({
       empresa_id: activeEmpresaId || undefined,
+      incluir_filiais: incluirFiliais ? "true" : undefined,
       role: "motorista",
       busca: debouncedBusca || undefined,
       status: status || undefined,
       page,
       limite,
     }),
-    [activeEmpresaId, debouncedBusca, status, page, limite],
+    [activeEmpresaId, incluirFiliais, debouncedBusca, status, page, limite],
   );
 
   const motoristasQuery = useQuery({
     queryKey: queryKeys.motoristas.list(listParams),
     queryFn: () =>
-      activeEmpresaId
+      activeEmpresaId && !incluirFiliais
         ? apiClient.get<PaginatedResponse<Usuario>>(`empresas/${activeEmpresaId}/motoristas`, {
             busca: debouncedBusca || undefined,
             status: status || undefined,
@@ -137,6 +140,8 @@ export default function MotoristasPage() {
     setEmail("");
     setCpf("");
     setCnh("");
+    setRg("");
+    setMatricula("");
     setTelefone("");
     setSenha("");
     setVeiculoId("");
@@ -149,6 +154,8 @@ export default function MotoristasPage() {
     setEmail(m.email);
     setCpf(m.cpf ? maskCpf(m.cpf) : "");
     setCnh(m.cnh || "");
+    setRg(m.rg || "");
+    setMatricula(m.matricula || "");
     setTelefone(m.telefone ? maskPhone(m.telefone) : "");
     setVeiculoId(typeof m.veiculo_id === "object" && m.veiculo_id ? m.veiculo_id._id : (m.veiculo_id || ""));
   };
@@ -166,6 +173,8 @@ export default function MotoristasPage() {
         email: email.trim().toLowerCase(),
         cpf: onlyDigits(cpf),
         ...(onlyDigits(cnh) ? { cnh: onlyDigits(cnh) } : {}),
+        ...(rg.trim() ? { rg: rg.trim() } : {}),
+        ...(matricula.trim() ? { matricula: matricula.trim() } : {}),
         ...(onlyDigits(telefone) ? { telefone: onlyDigits(telefone) } : {}),
         ...(senha.trim() ? { senha } : {}),
         ...(veiculoId ? { veiculo_id: veiculoId } : {}),
@@ -207,6 +216,8 @@ export default function MotoristasPage() {
         nome: nome.trim(),
         ...(cpf.trim() ? { cpf: onlyDigits(cpf) } : {}),
         ...(cnh.trim() ? { cnh: onlyDigits(cnh) } : {}),
+        rg: rg.trim(),
+        matricula: matricula.trim(),
         telefone: onlyDigits(telefone),
         veiculo_id: veiculoId || null,
       });
@@ -528,6 +539,14 @@ export default function MotoristasPage() {
                 <Input value={cnh} onChange={(e) => setCnh(onlyDigits(e.target.value).slice(0, 11))} className="font-mono" />
               </div>
               <div className="space-y-1">
+                <label className="font-medium text-muted-foreground">RG (RDV Legal)</label>
+                <Input value={rg} onChange={(e) => setRg(e.target.value)} placeholder="Ex: 1354390" className="font-mono" />
+              </div>
+              <div className="space-y-1">
+                <label className="font-medium text-muted-foreground">Matrícula</label>
+                <Input value={matricula} onChange={(e) => setMatricula(e.target.value)} placeholder="Opcional" className="font-mono" />
+              </div>
+              <div className="space-y-1">
                 <label className="font-medium text-muted-foreground">Telefone</label>
                 <Input value={telefone} onChange={(e) => setTelefone(maskPhone(e.target.value))} className="font-mono" />
               </div>
@@ -637,6 +656,14 @@ export default function MotoristasPage() {
               <div className="space-y-1">
                 <label className="font-medium text-muted-foreground">CNH</label>
                 <Input value={cnh} onChange={(e) => setCnh(onlyDigits(e.target.value).slice(0, 11))} className="font-mono" />
+              </div>
+              <div className="space-y-1">
+                <label className="font-medium text-muted-foreground">RG (RDV Legal)</label>
+                <Input value={rg} onChange={(e) => setRg(e.target.value)} className="font-mono" />
+              </div>
+              <div className="space-y-1">
+                <label className="font-medium text-muted-foreground">Matrícula</label>
+                <Input value={matricula} onChange={(e) => setMatricula(e.target.value)} className="font-mono" />
               </div>
             </div>
             <div className="space-y-1">
