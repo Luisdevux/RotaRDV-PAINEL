@@ -2,7 +2,7 @@
 
 <div align="center">
   <img src="https://rota-rdv.web.fslab.dev/7c4bb021-7946-44b4-acc2-cdb9c29aadc2.jpeg" width="120" height="120" style="border-radius: 20px;" alt="RotaRDV Logo" />
-  <h3>Central SaaS Multi-Tenant de Gestão de Frotas, Auditoria de Despesas, Metas de Média (MEDIA) e RDV Legal (Lei 13.103)</h3>
+  <h3>Central SaaS Multi-Tenant de Gestão de Frotas, Auditoria de Despesas, Metas de Eficiência e Controle de Jornada (Lei 13.103)</h3>
 </div>
 
 ---
@@ -11,11 +11,11 @@
 
 O **RotaRDV Painel Web** é a central gerencial e de auditoria do ecossistema RotaRDV. Desenvolvido em **Next.js 15 (App Router)**, **React 19** e **TypeScript**, atua em arquitetura **BFF (Backend-for-Frontend)** onde tokens JWT da API nunca ficam expostos no navegador:
 
-- **Dashboard & Relatórios Executivos (`/dashboard`, `/relatorios`):** KPIs de frota, eficiência energética (km/L e R$/km), consumo por fluido (isolando Arla 32), **Ranking & Metas (MEDIA.pdf)** com filtro dinâmico de eixos e planilha mensal viagem-a-viagem.
+- **Dashboard & Relatórios Executivos (`/dashboard`, `/relatorios`):** KPIs de frota, eficiência energética (km/L e R$/km), consumo por fluido (isolando Arla 32), **Ranking & Metas de Consumo** com filtro dinâmico de eixos e planilha mensal viagem-a-viagem.
 - **Quadro de Rotas & Metas (`/metas`):** Gestão completa de rotas oficiais (`Origem × UP/Usina × Destino × Regime`), metas por configuração de eixos da empresa, importação de presets opcionais e exportação CSV.
-- **RDV Legal — Controle de Jornada CLT (`/rdv-jornada`):** Conferência Frente (horários/odômetros) e Verso (eventos diários), alertas CLT parametrizados, ocorrências/fiscalização, edição de apontamentos, **pad de assinatura digital da empresa (HTML5 Canvas PNG)**, verificação criptográfica **SHA-256**, retificação formal versionada e emissão do **PDF Oficial Doc 62**.
-- **Viagens, Envelope Doc 38 & Acerto/Reembolso (`/viagens`):** Gestão de rotas, múltiplos trechos/fretes realizados, adiantamentos, cálculo de reembolso/devolução de troco, emissão do **PDF RDV da Viagem** e **Envelope Consolidado Frente/Verso (Doc 38)** com logotipo da empresa.
-- **Auditoria de Despesas (`/despesas`):** Visualização de comprovantes S3 (zoom/rotação), edição auditada com motivo obrigatório, aprovação/reprovação individual e em lote, identificação de pagador (Motorista × Empresa) e preço unitário com 4 casas decimais.
+- **Controle de Jornada CLT — Diário de Bordo (`/rdv-jornada`):** Conferência de horários/odômetros e eventos diários, alertas CLT parametrizados, ocorrências/fiscalização, edição de apontamentos, **pad de assinatura digital da empresa (HTML5 Canvas PNG)**, verificação criptográfica **SHA-256**, retificação formal versionada e emissão do **PDF Oficial de Jornada**.
+- **Viagens, Auditoria GPS, Relatório Consolidado & Acerto/Reembolso (`/viagens`):** Gestão de rotas, múltiplos trechos/fretes realizados, adiantamentos, cálculo de reembolso/devolução de troco, **Auditoria Automática de Rota com mapa interativo Leaflet (OpenStreetMap)** exibindo trilha GPS, paradas detectadas, excessos de velocidade, divergência Odômetro × GPS e despesas geolocalizadas, além da emissão do **PDF RDV da Viagem** e **Relatório Consolidado Frente/Verso**.
+- **Auditoria de Despesas (`/despesas`):** Visualização de comprovantes S3 (zoom/rotação), badges de captura automática (**QR Code / OCR**) com chave NF-e e link **GPS** no mapa, edição auditada com motivo obrigatório, aprovação/reprovação individual e em lote, identificação de pagador (Motorista × Empresa) e preço unitário com 4 casas decimais.
 - **Trilha Imutável de Auditoria (`/auditoria`):** Histórico completo de ações com diff `Antes / Depois`, responsável, motivo e IP.
 - **Frota, Motoristas, Equipe & Multi-Filial (`/veiculos`, `/motoristas`, `/equipe`, `/empresas`, `/empresa/configuracoes`):** Visão consolidada Matriz + Filiais (`incluir_filiais`), herança de parâmetros operacionais, nº de frota, pool de veículos autorizados, RG/matrícula e CNPJ alfanumérico (IN RFB 2.229/2024).
 
@@ -28,7 +28,7 @@ O **RotaRDV Painel Web** é a central gerencial e de auditoria do ecossistema Ro
 | **Framework & UI** | Next.js 15.1 (App Router, Standalone Output), React 19, TypeScript 5.7, Tailwind CSS 4, Radix UI, Lucide Icons, `cmdk` |
 | **Auth & Segurança (BFF)** | NextAuth.js v4 (Credentials + Google OAuth) com sessão encriptada no servidor e proxy seguro `/api/proxy/[...path]` + `/api/public/[...path]` (zero token exposto ao client) |
 | **Estado & Dados** | TanStack Query v5 (`QueryClient`), `TenantProvider` (troca de unidade + consolidado multi-filial), Zod 3 |
-| **Relatórios & Gráficos** | Recharts 2.15, `jsPDF` + `jspdf-autotable` (PDFs RDV Viagem, Envelope Doc 38, Ranking MEDIA, Planilha Mensal e RDV Legal Doc 62), exportação CSV com proteção contra Formula Injection |
+| **Relatórios, Mapas & Gráficos** | Recharts 2.15, **Leaflet (OpenStreetMap)** para auditoria visual de trilhas GPS, `jsPDF` + `jspdf-autotable` (PDFs RDV Viagem, Relatório Consolidado, Ranking de Eficiência, Planilha Mensal e Diário de Bordo CLT), exportação CSV com proteção contra Formula Injection |
 | **Qualidade & Testes** | Vitest 3, ESLint 9, TypeScript Strict (`tsc --noEmit`) |
 
 ---
@@ -57,7 +57,7 @@ tcc-despesas-painel/
     │       ├── motoristas/
     │       ├── equipe/
     │       ├── empresas/
-    │       ├── empresa/configuracoes/    # Cadastro, Logo, Combustível/Eixos e Regras RDV/CLT
+    │       ├── empresa/configuracoes/    # Cadastro, Logo, Combustível/Eixos, Regras RDV/CLT e Rastreamento GPS
     │       └── perfil/
     ├── components/                       # Layout (AppShell, Sidebar, Topbar, CommandPalette), UI & Domain
     ├── core/
