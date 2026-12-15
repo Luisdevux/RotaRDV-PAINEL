@@ -5,12 +5,15 @@ import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
 import {
   AlertTriangle,
+  Award,
   Download,
+  Eye,
   FileDown,
   Fuel,
   MapPin,
   RefreshCw,
   ShieldCheck,
+  Target,
   Truck,
   Users,
 } from "lucide-react";
@@ -30,6 +33,14 @@ import { UserAvatar } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Input } from "@/components/ui/input";
 import { QueryErrorCard } from "@/components/ui/query-error-card";
@@ -41,7 +52,11 @@ import { useTenant } from "@/core/providers/TenantProvider";
 import { queryKeys } from "@/core/query/query-client";
 import { cn } from "@/core/utils/cn";
 import { downloadCsv } from "@/core/utils/export-csv";
-import { exportExecutiveAnalyticsPdf } from "@/core/utils/export-pdf";
+import {
+  exportExecutiveAnalyticsPdf,
+  exportMediaMensalMotoristaPdf,
+  exportMediaRankingPdf,
+} from "@/core/utils/export-pdf";
 import {
   formatCompactCurrency,
   formatConsumption,
@@ -51,7 +66,15 @@ import {
   FUEL_LABELS,
 } from "@/core/utils/format";
 import { analyticsApi } from "@/features/dashboard/api/analytics.api";
-import type { AnalyticsPeriod, PaginatedResponse, Usuario, Veiculo } from "@/types/domain";
+import type {
+  AnalyticsPeriod,
+  EmpresaConfiguracoes,
+  MediaMensalResponse,
+  MediaRankingResponse,
+  PaginatedResponse,
+  Usuario,
+  Veiculo,
+} from "@/types/domain";
 
 const TOOLTIP_STYLE = {
   backgroundColor: "var(--popover)",
@@ -76,6 +99,31 @@ export default function RelatoriosPage() {
   const [dataFim, setDataFim] = React.useState("");
   const [veiculoId, setVeiculoId] = React.useState("");
   const [usuarioId, setUsuarioId] = React.useState("");
+  const [cicloMedia, setCicloMedia] = React.useState(() => new Date().toISOString().slice(0, 7));
+  const [eixoMedia, setEixoMedia] = React.useState("");
+  const [regimeMedia, setRegimeMedia] = React.useState("");
+  const [motoristaMensalId, setMotoristaMensalId] = React.useState<string | null>(null);
+
+  const configQuery = useQuery({
+    queryKey: queryKeys.empresas.config(activeEmpresaId || "default"),
+    queryFn: () =>
+      apiClient.get<{ configuracoes?: EmpresaConfiguracoes }>(`empresas/${activeEmpresaId}/configuracoes`),
+    enabled: isReady && Boolean(activeEmpresaId),
+    staleTime: 60_000,
+  });
+
+  const eixosConfig = React.useMemo(
+    () =>
+      configQuery.data?.configuracoes?.combustivel?.configuracoes_eixos?.length
+        ? configQuery.data.configuracoes.combustivel.configuracoes_eixos
+        : activeEmpresa?.configuracoes?.combustivel?.configuracoes_eixos?.length
+          ? activeEmpresa.configuracoes.combustivel.configuracoes_eixos
+          : [
+              { codigo: "7_EIXOS", label: "7 Eixos", eixos: 7 },
+              { codigo: "9_EIXOS", label: "9 Eixos", eixos: 9 },
+            ],
+    [configQuery.data, activeEmpresa],
+  );
 
   const veiculosQuery = useQuery({
     queryKey: queryKeys.veiculos.list({ todos: true, empresa_id: activeEmpresaId }),
@@ -119,7 +167,82 @@ export default function RelatoriosPage() {
     enabled: isReady,
   });
 
+  const mediaRankingParams = React.useMemo(
+    () => ({
+      empresa_id: activeEmpresaId || undefined,
+      incluir_filiais: incluirFiliais ? "true" : undefined,
+      ciclo: !dataInicio && !dataFim ? cicloMedia : undefined,
+      data_inicio: dataInicio || undefined,
+      data_fim: dataFim || undefined,
+      configuracao_eixos: eixoMedia || undefined,
+      regime_carga: regimeMedia || undefined,
+      veiculo_id: veiculoId || undefined,
+      usuario_id: usuarioId || undefined,
+    }),
+    [activeEmpresaId, incluirFiliais, cicloMedia, dataInicio, dataFim, eixoMedia, regimeMedia, veiculoId, usuarioId],
+  );
+
+  const mediaRankingQuery = useQuery({
+    queryKey: queryKeys.metas.ranking(mediaRankingParams),
+    queryFn: () => apiClient.get<MediaRankingResponse>("analytics/media-ranking", mediaRankingParams),
+    enabled: isReady,
+  });
+
+  const mediaMensalQuery = useQuery({
+    queryKey: ["analytics", "media-mensal", motoristaMensalId, cicloMedia, dataInicio, dataFim],
+    queryFn: () =>
+      apiClient.get<MediaMensalResponse>("analytics/media-mensal", {
+        usuario_id: motoristaMensalId || undefined,
+        ciclo: !dataInicio && !dataFim ? cicloMedia : undefined,
+        data_inicio: dataInicio || undefined,
+        data_fim: dataFim || undefined,
+      }),
+    enabled: Boolean(motoristaMensalId),
+  });
+
   const data = reportQuery.data;
+  const rankingData = mediaRankingQuery.data;
+
+  const exportMediaRankingCsv = () => {
+    if (!rankingData) return;
+    downloadCsv(
+      `ranking_media_${rankingData.periodo.ciclo_referencia || new Date().toISOString().slice(0, 10)}.csv`,
+      [
+        "Posição",
+        "Motorista",
+        "Matrícula",
+        "Veículos",
+        "Viagens",
+        "KM Rodado",
+        "Litros Diesel",
+        "Litros Arla",
+        "Média Real (km/L)",
+        "Meta Ponderada (km/L)",
+        "Índice (%)",
+        "Litros Meta",
+        "Saldo Litros",
+        "Economia/Prejuízo (R$)",
+        "% Economia",
+      ],
+      rankingData.ranking.map((m) => [
+        m.posicao != null ? `${m.posicao}º` : "-",
+        m.nome,
+        m.matricula,
+        m.veiculos.join(" / "),
+        m.viagens,
+        m.km_rodado,
+        m.litros_combustivel,
+        m.litros_arla,
+        m.media_real ?? "",
+        m.meta_ponderada_km_l ?? "",
+        m.indice_pct ?? "",
+        m.litros_meta ?? "",
+        m.saldo_litros ?? "",
+        m.saldo_reais ?? "",
+        m.economia_pct ?? "",
+      ]),
+    );
+  };
 
   const exportVeiculosCsv = () => {
     if (!data) return;
@@ -331,6 +454,9 @@ export default function RelatoriosPage() {
             <TabsTrigger value="frota">
               <Truck className="h-3.5 w-3.5" /> Eficiência da Frota
             </TabsTrigger>
+            <TabsTrigger value="metas-ranking">
+              <Award className="h-3.5 w-3.5" /> Ranking &amp; Metas (MEDIA)
+            </TabsTrigger>
             <TabsTrigger value="motoristas">
               <Users className="h-3.5 w-3.5" /> Motoristas
             </TabsTrigger>
@@ -341,6 +467,253 @@ export default function RelatoriosPage() {
               <ShieldCheck className="h-3.5 w-3.5" /> Rotas &amp; Compliance
             </TabsTrigger>
           </TabsList>
+
+          {/* ABA METAS & RANKING DE MÉDIA (MEDIA.pdf) */}
+          <TabsContent value="metas-ranking" className="space-y-4">
+            <Card>
+              <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2 pb-2">
+                <div>
+                  <CardTitle className="flex items-center gap-2">
+                    <Target className="h-4.5 w-4.5 text-primary" />
+                    Ranking de Eficiência &amp; Economia de Combustível
+                  </CardTitle>
+                  <CardDescription>
+                    Comparativo oficial Real × Meta por ciclo operacional (excluindo Arla 32 da média do motor).
+                  </CardDescription>
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <Input
+                    type="month"
+                    value={cicloMedia}
+                    onChange={(e) => setCicloMedia(e.target.value)}
+                    className="h-8 w-36 text-xs"
+                  />
+                  <SelectField
+                    value={eixoMedia}
+                    onChange={(e) => setEixoMedia(e.target.value)}
+                    className="h-8 w-36 text-xs"
+                  >
+                    <option value="">Todos eixos</option>
+                    {eixosConfig.map((eixo) => (
+                      <option key={eixo.codigo} value={eixo.codigo}>
+                        {eixo.label}
+                      </option>
+                    ))}
+                  </SelectField>
+                  <SelectField
+                    value={regimeMedia}
+                    onChange={(e) => setRegimeMedia(e.target.value)}
+                    className="h-8 w-28 text-xs"
+                  >
+                    <option value="">Regime</option>
+                    <option value="C/C">C/C</option>
+                    <option value="V/C">V/C</option>
+                    <option value="V/V">V/V</option>
+                    <option value="CITY">CITY</option>
+                  </SelectField>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={exportMediaRankingCsv}
+                    disabled={!rankingData || rankingData.ranking.length === 0}
+                  >
+                    <Download className="h-3.5 w-3.5" /> CSV
+                  </Button>
+                  <Button
+                    size="sm"
+                    onClick={() => rankingData && void exportMediaRankingPdf(rankingData, activeEmpresa)}
+                    disabled={!rankingData || rankingData.ranking.length === 0}
+                  >
+                    <FileDown className="h-3.5 w-3.5" /> PDF Ranking
+                  </Button>
+                </div>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                {mediaRankingQuery.isLoading ? (
+                  <Skeleton className="h-56 w-full rounded-xl" />
+                ) : !rankingData ? (
+                  <EmptyState icon={Award} title="Não foi possível carregar o ranking" />
+                ) : (
+                  <>
+                    <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+                      <div className="rounded-xl border bg-muted/25 p-3">
+                        <p className="text-[11px] text-muted-foreground">Média Real Frota</p>
+                        <p className="mt-1 font-mono text-lg font-bold tabular-nums">
+                          {rankingData.resumo_frota.media_real != null
+                            ? `${rankingData.resumo_frota.media_real.toFixed(2)} km/L`
+                            : "—"}
+                        </p>
+                      </div>
+                      <div className="rounded-xl border bg-muted/25 p-3">
+                        <p className="text-[11px] text-muted-foreground">Meta Ponderada</p>
+                        <p className="mt-1 font-mono text-lg font-bold tabular-nums">
+                          {rankingData.resumo_frota.meta_ponderada_km_l != null
+                            ? `${rankingData.resumo_frota.meta_ponderada_km_l.toFixed(2)} km/L`
+                            : "—"}
+                        </p>
+                      </div>
+                      <div className="rounded-xl border bg-muted/25 p-3">
+                        <p className="text-[11px] text-muted-foreground">Índice de Meta</p>
+                        <p
+                          className={cn(
+                            "mt-1 font-mono text-lg font-bold tabular-nums",
+                            (rankingData.resumo_frota.indice_pct ?? 0) >= 100
+                              ? "text-emerald-600"
+                              : "text-amber-600",
+                          )}
+                        >
+                          {rankingData.resumo_frota.indice_pct != null
+                            ? `${rankingData.resumo_frota.indice_pct.toFixed(1)}%`
+                            : "—"}
+                        </p>
+                      </div>
+                      <div className="rounded-xl border bg-muted/25 p-3">
+                        <p className="text-[11px] text-muted-foreground">Saldo de Litros</p>
+                        <p
+                          className={cn(
+                            "mt-1 font-mono text-lg font-bold tabular-nums",
+                            (rankingData.resumo_frota.saldo_litros ?? 0) >= 0
+                              ? "text-emerald-600"
+                              : "text-rose-600",
+                          )}
+                        >
+                          {rankingData.resumo_frota.saldo_litros != null
+                            ? `${rankingData.resumo_frota.saldo_litros >= 0 ? "+" : ""}${rankingData.resumo_frota.saldo_litros.toFixed(1)} L`
+                            : "—"}
+                        </p>
+                      </div>
+                      <div className="rounded-xl border bg-muted/25 p-3">
+                        <p className="text-[11px] text-muted-foreground">Economia / Prejuízo</p>
+                        <p
+                          className={cn(
+                            "mt-1 font-mono text-lg font-bold tabular-nums",
+                            (rankingData.resumo_frota.saldo_reais ?? 0) >= 0
+                              ? "text-emerald-600"
+                              : "text-rose-600",
+                          )}
+                        >
+                          {rankingData.resumo_frota.saldo_reais != null
+                            ? `${rankingData.resumo_frota.saldo_reais >= 0 ? "+" : ""}${formatCurrency(rankingData.resumo_frota.saldo_reais)}`
+                            : "—"}
+                        </p>
+                      </div>
+                    </div>
+
+                    {rankingData.ranking.length === 0 ? (
+                      <EmptyState
+                        icon={Award}
+                        title="Sem viagens abastecidas neste ciclo"
+                        description="Ajuste o ciclo de referência ou cadastre metas em Operações → Metas de Média."
+                      />
+                    ) : (
+                      <div className="overflow-x-auto">
+                        <table className="w-full text-left text-sm">
+                          <thead>
+                            <tr className="border-b bg-muted/40 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                              <th className="rounded-l-lg py-2.5 pl-3 pr-2">Pos.</th>
+                              <th className="py-2.5 pr-3">Motorista</th>
+                              <th className="py-2.5 pr-3">Frota / Placa</th>
+                              <th className="py-2.5 pr-3 text-right">KM</th>
+                              <th className="py-2.5 pr-3 text-right">Litros</th>
+                              <th className="py-2.5 pr-3 text-right">Média Real</th>
+                              <th className="py-2.5 pr-3 text-right">Meta</th>
+                              <th className="py-2.5 pr-3 text-right">Índice %</th>
+                              <th className="py-2.5 pr-3 text-right">Saldo (L)</th>
+                              <th className="py-2.5 pr-3 text-right">Saldo (R$)</th>
+                              <th className="rounded-r-lg py-2.5 pr-3 text-right">Planilha</th>
+                            </tr>
+                          </thead>
+                          <tbody className="divide-y">
+                            {rankingData.ranking.map((m) => (
+                              <tr key={m.usuario_id} className="hover:bg-muted/30">
+                                <td className="py-3 pl-3 pr-2 font-mono font-bold">
+                                  {m.posicao === 1 ? (
+                                    <Badge className="bg-amber-500 text-white">1º</Badge>
+                                  ) : m.posicao === 2 ? (
+                                    <Badge variant="secondary">2º</Badge>
+                                  ) : m.posicao === 3 ? (
+                                    <Badge variant="outline">3º</Badge>
+                                  ) : m.posicao != null ? (
+                                    <span>{m.posicao}º</span>
+                                  ) : (
+                                    "—"
+                                  )}
+                                </td>
+                                <td className="py-3 pr-3">
+                                  <p className="font-semibold">{m.nome}</p>
+                                  <p className="text-[11px] text-muted-foreground">
+                                    {m.viagens} viagem(ns){m.matricula ? ` • Mat. ${m.matricula}` : ""}
+                                  </p>
+                                </td>
+                                <td className="py-3 pr-3 text-xs text-muted-foreground">
+                                  {m.veiculos.join(", ") || "—"}
+                                </td>
+                                <td className="py-3 pr-3 text-right font-mono text-xs tabular-nums">
+                                  {formatKm(m.km_rodado)}
+                                </td>
+                                <td className="py-3 pr-3 text-right font-mono text-xs tabular-nums">
+                                  {formatLiters(m.litros_combustivel)}
+                                </td>
+                                <td className="py-3 pr-3 text-right font-mono text-xs font-semibold tabular-nums">
+                                  {m.media_real != null ? `${m.media_real.toFixed(2)}` : "—"}
+                                </td>
+                                <td className="py-3 pr-3 text-right font-mono text-xs tabular-nums">
+                                  {m.meta_ponderada_km_l != null ? `${m.meta_ponderada_km_l.toFixed(2)}` : "—"}
+                                </td>
+                                <td className="py-3 pr-3 text-right font-mono text-xs font-bold tabular-nums">
+                                  <span
+                                    className={
+                                      m.indice_pct == null
+                                        ? "text-muted-foreground"
+                                        : m.indice_pct >= 100
+                                          ? "text-emerald-600"
+                                          : "text-rose-600"
+                                    }
+                                  >
+                                    {m.indice_pct != null ? `${m.indice_pct.toFixed(1)}%` : "Sem meta"}
+                                  </span>
+                                </td>
+                                <td
+                                  className={cn(
+                                    "py-3 pr-3 text-right font-mono text-xs font-semibold tabular-nums",
+                                    (m.saldo_litros ?? 0) >= 0 ? "text-emerald-600" : "text-rose-600",
+                                  )}
+                                >
+                                  {m.saldo_litros != null
+                                    ? `${m.saldo_litros >= 0 ? "+" : ""}${m.saldo_litros.toFixed(1)} L`
+                                    : "—"}
+                                </td>
+                                <td
+                                  className={cn(
+                                    "py-3 pr-3 text-right font-mono text-xs font-bold tabular-nums",
+                                    (m.saldo_reais ?? 0) >= 0 ? "text-emerald-600" : "text-rose-600",
+                                  )}
+                                >
+                                  {m.saldo_reais != null
+                                    ? `${m.saldo_reais >= 0 ? "+" : ""}${formatCurrency(m.saldo_reais)}`
+                                    : "—"}
+                                </td>
+                                <td className="py-3 pr-3 text-right">
+                                  <Button
+                                    size="sm"
+                                    variant="outline"
+                                    className="h-7 text-xs"
+                                    onClick={() => setMotoristaMensalId(m.usuario_id)}
+                                  >
+                                    <Eye className="h-3 w-3" /> Detalhar
+                                  </Button>
+                                </td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    )}
+                  </>
+                )}
+              </CardContent>
+            </Card>
+          </TabsContent>
 
           {/* ABA 1: EFICIÊNCIA DA FROTA */}
           <TabsContent value="frota" className="space-y-4">
@@ -728,6 +1101,108 @@ export default function RelatoriosPage() {
           </TabsContent>
         </Tabs>
       )}
+
+      {/* Modal Planilha Mensal de Média do Motorista (MEDIA.pdf) */}
+      <Dialog open={Boolean(motoristaMensalId)} onOpenChange={(o) => !o && setMotoristaMensalId(null)}>
+        <DialogContent className="max-h-[90vh] max-w-5xl overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>
+              Planilha Mensal de Média — {mediaMensalQuery.data?.motorista.nome || "Motorista"}
+            </DialogTitle>
+            <DialogDescription>
+              Ciclo {mediaMensalQuery.data?.periodo.ciclo_referencia || cicloMedia} • Detalhamento viagem a viagem (Real × Meta × Economia).
+            </DialogDescription>
+          </DialogHeader>
+          {mediaMensalQuery.isLoading ? (
+            <Skeleton className="h-60 w-full rounded-xl" />
+          ) : mediaMensalQuery.data ? (
+            <div className="space-y-4">
+              <div className="overflow-x-auto rounded-xl border">
+                <table className="w-full text-left text-xs">
+                  <thead>
+                    <tr className="border-b bg-muted/40 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+                      <th className="p-2.5">Rota / UP</th>
+                      <th className="p-2.5">Frota / Eixos</th>
+                      <th className="p-2.5">Reg.</th>
+                      <th className="p-2.5 text-right">KM</th>
+                      <th className="p-2.5 text-right">Litros</th>
+                      <th className="p-2.5 text-right">Média</th>
+                      <th className="p-2.5 text-right">Meta</th>
+                      <th className="p-2.5 text-right">Índice %</th>
+                      <th className="p-2.5 text-right">Saldo (L)</th>
+                      <th className="p-2.5 text-right">Saldo (R$)</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y">
+                    {mediaMensalQuery.data.viagens.map((v) => (
+                      <tr key={v.viagem_id}>
+                        <td className="p-2.5">
+                          <p className="font-semibold">
+                            {v.origem} → {v.destino}
+                          </p>
+                          {v.unidade_produtora && (
+                            <p className="text-[10px] text-muted-foreground">UP: {v.unidade_produtora}</p>
+                          )}
+                        </td>
+                        <td className="p-2.5 font-mono">
+                          {v.frota ? `[${v.frota}] ` : ""}
+                          {v.placa}
+                          {v.configuracao_eixos ? ` (${v.configuracao_eixos})` : ""}
+                        </td>
+                        <td className="p-2.5">{v.regime_carga || "—"}</td>
+                        <td className="p-2.5 text-right font-mono">{formatKm(v.km_rodado)}</td>
+                        <td className="p-2.5 text-right font-mono">{v.litros_combustivel.toFixed(1)} L</td>
+                        <td className="p-2.5 text-right font-mono font-semibold">
+                          {v.media_real != null ? v.media_real.toFixed(2) : "—"}
+                        </td>
+                        <td className="p-2.5 text-right font-mono">
+                          {v.meta_km_l != null ? v.meta_km_l.toFixed(2) : "—"}
+                        </td>
+                        <td className="p-2.5 text-right font-mono font-bold">
+                          {v.indice_pct != null ? `${v.indice_pct.toFixed(1)}%` : "—"}
+                        </td>
+                        <td
+                          className={cn(
+                            "p-2.5 text-right font-mono font-semibold",
+                            (v.saldo_litros ?? 0) >= 0 ? "text-emerald-600" : "text-rose-600",
+                          )}
+                        >
+                          {v.saldo_litros != null
+                            ? `${v.saldo_litros >= 0 ? "+" : ""}${v.saldo_litros.toFixed(2)}`
+                            : "—"}
+                        </td>
+                        <td
+                          className={cn(
+                            "p-2.5 text-right font-mono font-bold",
+                            (v.saldo_reais ?? 0) >= 0 ? "text-emerald-600" : "text-rose-600",
+                          )}
+                        >
+                          {v.saldo_reais != null
+                            ? `${v.saldo_reais >= 0 ? "+" : ""}${formatCurrency(v.saldo_reais)}`
+                            : "—"}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+              <DialogFooter>
+                <Button variant="outline" onClick={() => setMotoristaMensalId(null)}>
+                  Fechar
+                </Button>
+                <Button
+                  onClick={() =>
+                    mediaMensalQuery.data &&
+                    void exportMediaMensalMotoristaPdf(mediaMensalQuery.data, activeEmpresa)
+                  }
+                >
+                  <FileDown className="h-3.5 w-3.5" /> Exportar PDF Mensal
+                </Button>
+              </DialogFooter>
+            </div>
+          ) : null}
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

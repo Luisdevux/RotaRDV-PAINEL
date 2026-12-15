@@ -9,6 +9,12 @@ export class ApiClientError extends Error {
   }
 }
 
+export function getApiErrorMessage(err: unknown, fallback = "Ocorreu um erro inesperado."): string {
+  if (err instanceof ApiClientError) return err.message;
+  if (err instanceof Error && err.message.trim()) return err.message;
+  return fallback;
+}
+
 type UnauthorizedListener = () => void;
 let unauthorizedHandler: UnauthorizedListener | null = null;
 

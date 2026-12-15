@@ -7,6 +7,11 @@ export const dynamic = "force-dynamic";
 
 const ALLOWED_PREFIXES = new Set([
   "analytics",
+  "audit-logs",
+  "relatorios",
+  "rotas-metas",
+  "jornadas",
+  "rdv-fechamentos",
   "empresas",
   "usuarios",
   "veiculos",

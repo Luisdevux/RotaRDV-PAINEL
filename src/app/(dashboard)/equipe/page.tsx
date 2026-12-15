@@ -45,7 +45,7 @@ export default function EquipePage() {
   const { data: session } = useSession();
   const qc = useQueryClient();
   const confirm = useConfirm();
-  const { activeEmpresaId, isReady } = useTenant();
+  const { activeEmpresaId, incluirFiliais, isReady } = useTenant();
   const currentUser = session?.user;
   const canManageTeam = currentUser?.role === "admin" || currentUser?.role === "superAdmin";
 
@@ -69,18 +69,19 @@ export default function EquipePage() {
 
   React.useEffect(() => {
     setPage(1);
-  }, [debouncedBusca, roleFilter, statusFilter, activeEmpresaId]);
+  }, [debouncedBusca, roleFilter, statusFilter, activeEmpresaId, incluirFiliais]);
 
   const listParams = React.useMemo(
     () => ({
       empresa_id: activeEmpresaId || undefined,
+      incluir_filiais: incluirFiliais ? "true" : undefined,
       role: roleFilter,
       status: statusFilter || undefined,
       busca: debouncedBusca || undefined,
       page,
       limite,
     }),
-    [activeEmpresaId, roleFilter, statusFilter, debouncedBusca, page, limite],
+    [activeEmpresaId, incluirFiliais, roleFilter, statusFilter, debouncedBusca, page, limite],
   );
 
   const equipeQuery = useQuery({

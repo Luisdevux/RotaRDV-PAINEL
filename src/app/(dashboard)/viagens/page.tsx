@@ -7,8 +7,10 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   CheckCircle2,
   Download,
+  Edit3,
   Eye,
   FileDown,
+  FileSpreadsheet,
   Gauge,
   Loader2,
   Plus,
@@ -51,7 +53,7 @@ import { useConfirm } from "@/core/providers/ConfirmProvider";
 import { useTenant } from "@/core/providers/TenantProvider";
 import { queryKeys } from "@/core/query/query-client";
 import { downloadCsv } from "@/core/utils/export-csv";
-import { exportTripRdvPdf } from "@/core/utils/export-pdf";
+import { exportEnvelopeDoc38Pdf, exportTripRdvPdf } from "@/core/utils/export-pdf";
 import {
   EXPENSE_CATEGORY_META,
   formatConsumption,
@@ -63,7 +65,19 @@ import {
   toInputDate,
   TRIP_STATUS_META,
 } from "@/core/utils/format";
-import type { Despesa, PaginatedResponse, TripStatus, Usuario, Veiculo, Viagem } from "@/types/domain";
+import type {
+  Despesa,
+  EnvelopeReportResponse,
+  ExpenseCategory,
+  PaginatedResponse,
+  RegimeCarga,
+  TrechoViagem,
+  TripStatus,
+  UnidadeCarga,
+  Usuario,
+  Veiculo,
+  Viagem,
+} from "@/types/domain";
 
 function ViagensContent() {
   const searchParams = useSearchParams();
@@ -81,20 +95,30 @@ function ViagensContent() {
 
   // Modais
   const [createOpen, setCreateOpen] = React.useState(false);
+  const [editTrip, setEditTrip] = React.useState<Viagem | null>(null);
   const [detailTrip, setDetailTrip] = React.useState<Viagem | null>(null);
   const [finishTrip, setFinishTrip] = React.useState<Viagem | null>(null);
   const [cancelTrip, setCancelTrip] = React.useState<Viagem | null>(null);
+  const [envelopeLoading, setEnvelopeLoading] = React.useState(false);
 
-  // Form Criar Viagem
+  // Form Criar / Editar Viagem
   const [newUsuarioId, setNewUsuarioId] = React.useState("");
   const [newVeiculoId, setNewVeiculoId] = React.useState("");
+  const [newOrigLocal, setNewOrigLocal] = React.useState("");
   const [newOrigCidade, setNewOrigCidade] = React.useState("");
   const [newOrigUf, setNewOrigUf] = React.useState("");
+  const [newUpNome, setNewUpNome] = React.useState("");
+  const [newDestLocal, setNewDestLocal] = React.useState("");
   const [newDestCidade, setNewDestCidade] = React.useState("");
   const [newDestUf, setNewDestUf] = React.useState("");
+  const [newRegimeCarga, setNewRegimeCarga] = React.useState<RegimeCarga>("");
+  const [newCapacidade, setNewCapacidade] = React.useState("");
+  const [newUnidadeCarga, setNewUnidadeCarga] = React.useState<UnidadeCarga>("L");
   const [newKmInicial, setNewKmInicial] = React.useState("");
+  const [newValorAdiantamento, setNewValorAdiantamento] = React.useState("");
   const [newDataInicio, setNewDataInicio] = React.useState(() => toInputDate(new Date()));
   const [newDescricao, setNewDescricao] = React.useState("");
+  const [newTrechos, setNewTrechos] = React.useState<TrechoViagem[]>([]);
 
   // Form Concluir / Cancelar
   const [kmFinal, setKmFinal] = React.useState("");
@@ -163,31 +187,120 @@ function ViagensContent() {
     void qc.invalidateQueries({ queryKey: ["analytics"] });
   };
 
+  const openEditTrip = (v: Viagem) => {
+    setEditTrip(v);
+    setNewOrigLocal(v.origem.local_nome || "");
+    setNewOrigCidade(v.origem.cidade || "");
+    setNewOrigUf(v.origem.estado || "");
+    setNewUpNome(v.ponto_intermediario?.nome || "");
+    setNewDestLocal(v.destino.local_nome || "");
+    setNewDestCidade(v.destino.cidade || "");
+    setNewDestUf(v.destino.estado || "");
+    setNewRegimeCarga(v.regime_carga || "");
+    setNewCapacidade(v.capacidade_utilizada != null ? String(v.capacidade_utilizada) : "");
+    setNewUnidadeCarga(v.unidade_carga || "L");
+    setNewKmInicial(String(v.km_inicial));
+    setNewValorAdiantamento(v.valor_adiantamento ? String(v.valor_adiantamento) : "");
+    setNewDataInicio(toInputDate(v.data_inicio));
+    setNewDescricao(v.descricao || "");
+    setNewTrechos(v.trechos ?? []);
+  };
+
   const createMutation = useMutation({
     mutationFn: () =>
       apiClient.post<Viagem>("viagens", {
         usuario_id: newUsuarioId,
         veiculo_id: newVeiculoId,
         empresa_id: activeEmpresaId || undefined,
-        origem: { cidade: newOrigCidade.trim(), estado: newOrigUf.trim().toUpperCase() },
-        destino: { cidade: newDestCidade.trim(), estado: newDestUf.trim().toUpperCase() },
+        origem: {
+          local_nome: newOrigLocal.trim(),
+          cidade: newOrigCidade.trim(),
+          estado: newOrigUf.trim().toUpperCase(),
+        },
+        ...(newUpNome.trim() ? { ponto_intermediario: { nome: newUpNome.trim() } } : {}),
+        destino: {
+          local_nome: newDestLocal.trim(),
+          cidade: newDestCidade.trim(),
+          estado: newDestUf.trim().toUpperCase(),
+        },
+        regime_carga: newRegimeCarga,
+        capacidade_utilizada: newCapacidade.trim() ? Number(newCapacidade) : null,
+        unidade_carga: newCapacidade.trim() ? newUnidadeCarga : "",
         km_inicial: Number(newKmInicial),
+        valor_adiantamento: newValorAdiantamento.trim() ? Number(newValorAdiantamento) : 0,
         data_inicio: new Date(`${newDataInicio}T08:00:00`).toISOString(),
         descricao: newDescricao.trim(),
       }),
     onSuccess: () => {
       toast.success("Viagem aberta com sucesso!");
       setCreateOpen(false);
+      setNewOrigLocal("");
       setNewOrigCidade("");
       setNewOrigUf("");
+      setNewUpNome("");
+      setNewDestLocal("");
       setNewDestCidade("");
       setNewDestUf("");
+      setNewRegimeCarga("");
+      setNewCapacidade("");
       setNewKmInicial("");
+      setNewValorAdiantamento("");
       setNewDescricao("");
       invalidateAll();
     },
     onError: (err) => toast.error(err instanceof ApiClientError ? err.message : "Erro ao abrir viagem."),
   });
+
+  const editTripMutation = useMutation({
+    mutationFn: () =>
+      apiClient.patch<Viagem>(`viagens/${editTrip!._id}`, {
+        origem: {
+          local_nome: newOrigLocal.trim(),
+          cidade: newOrigCidade.trim(),
+          estado: newOrigUf.trim().toUpperCase(),
+        },
+        ponto_intermediario: newUpNome.trim() ? { nome: newUpNome.trim() } : null,
+        destino: {
+          local_nome: newDestLocal.trim(),
+          cidade: newDestCidade.trim(),
+          estado: newDestUf.trim().toUpperCase(),
+        },
+        regime_carga: newRegimeCarga,
+        capacidade_utilizada: newCapacidade.trim() ? Number(newCapacidade) : null,
+        unidade_carga: newCapacidade.trim() ? newUnidadeCarga : "",
+        km_inicial: Number(newKmInicial),
+        valor_adiantamento: newValorAdiantamento.trim() ? Number(newValorAdiantamento) : 0,
+        data_inicio: new Date(`${newDataInicio}T08:00:00`).toISOString(),
+        descricao: newDescricao.trim(),
+        trechos: newTrechos,
+      }),
+    onSuccess: () => {
+      toast.success("Viagem atualizada e registrada na auditoria!");
+      setEditTrip(null);
+      invalidateAll();
+    },
+    onError: (err) => toast.error(err instanceof ApiClientError ? err.message : "Erro ao atualizar viagem."),
+  });
+
+  const handleExportEnvelopePdf = async () => {
+    setEnvelopeLoading(true);
+    try {
+      const envelope = await apiClient.get<EnvelopeReportResponse>("relatorios/envelope", {
+        empresa_id: activeEmpresaId || undefined,
+        incluir_filiais: incluirFiliais ? "true" : undefined,
+        data_inicio: dataInicio || undefined,
+        data_fim: dataFim || undefined,
+      });
+      await exportEnvelopeDoc38Pdf(envelope);
+      toast.success(
+        `Envelope Doc 38 emitido (${envelope.frente_abastecimentos.length} abastecimentos, ${envelope.verso_viagens_realizadas.length} viagens)!`,
+      );
+    } catch (err) {
+      toast.error(err instanceof ApiClientError ? err.message : "Erro ao gerar Envelope PDF.");
+    } finally {
+      setEnvelopeLoading(false);
+    }
+  };
 
   const finishMutation = useMutation({
     mutationFn: () =>
@@ -302,6 +415,10 @@ function ViagensContent() {
         description="Acompanhe rotas em trânsito, encerre odômetros, emita relatórios RDV em PDF e abra novas viagens."
         actions={
           <>
+            <Button size="sm" variant="outline" onClick={() => void handleExportEnvelopePdf()} disabled={envelopeLoading}>
+              {envelopeLoading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <FileSpreadsheet className="h-3.5 w-3.5" />}
+              Envelope Doc 38 (PDF)
+            </Button>
             <Button size="sm" variant="outline" onClick={() => void handleExportCsv()}>
               <Download className="h-3.5 w-3.5" /> Exportar CSV
             </Button>
@@ -563,6 +680,15 @@ function ViagensContent() {
                             >
                               <Eye className="h-3.5 w-3.5" />
                             </Button>
+                            <Button
+                              size="icon"
+                              variant="ghost"
+                              className="h-7 w-7"
+                              title="Editar viagem / trechos"
+                              onClick={() => openEditTrip(v)}
+                            >
+                              <Edit3 className="h-3.5 w-3.5" />
+                            </Button>
                             {v.status === "em_andamento" && (
                               <>
                                 <Button
@@ -711,6 +837,14 @@ function ViagensContent() {
                   className="font-mono uppercase"
                 />
               </div>
+              <div className="space-y-1">
+                <label className="font-medium text-muted-foreground">Base / Companhia Origem (opcional)</label>
+                <Input value={newOrigLocal} onChange={(e) => setNewOrigLocal(e.target.value)} placeholder="Ex: Inpasa / Base Ipiranga" />
+              </div>
+              <div className="space-y-1">
+                <label className="font-medium text-muted-foreground">UP / Usina Intermediária (opcional)</label>
+                <Input value={newUpNome} onChange={(e) => setNewUpNome(e.target.value)} placeholder="Ex: FS Sorriso / Usimat / Coprodia" />
+              </div>
 
               <div className="space-y-1">
                 <label className="font-medium text-muted-foreground">Cidade Destino *</label>
@@ -726,6 +860,40 @@ function ViagensContent() {
                   placeholder="MT"
                   className="font-mono uppercase"
                 />
+              </div>
+              <div className="space-y-1">
+                <label className="font-medium text-muted-foreground">Cliente / Destino Final (opcional)</label>
+                <Input value={newDestLocal} onChange={(e) => setNewDestLocal(e.target.value)} placeholder="Ex: M1 Posto / Ipiranga PVH" />
+              </div>
+              <div className="space-y-1">
+                <label className="font-medium text-muted-foreground">Regime de Carga (Metas)</label>
+                <SelectField value={newRegimeCarga} onChange={(e) => setNewRegimeCarga(e.target.value as RegimeCarga)}>
+                  <option value="">Não informado</option>
+                  <option value="C/C">C/C — Carregado × Carregado</option>
+                  <option value="V/C">V/C — Vazio × Carregado</option>
+                  <option value="V/V">V/V — Vazio × Vazio</option>
+                  <option value="CITY">CITY — Urbano / City Marketing</option>
+                </SelectField>
+              </div>
+              <div className="space-y-1">
+                <label className="font-medium text-muted-foreground">Capacidade / Carga Transportada</label>
+                <Input
+                  type="number"
+                  min={0}
+                  value={newCapacidade}
+                  onChange={(e) => setNewCapacidade(e.target.value)}
+                  placeholder="Ex: 63000"
+                  className="font-mono"
+                />
+              </div>
+              <div className="space-y-1">
+                <label className="font-medium text-muted-foreground">Unidade da Carga</label>
+                <SelectField value={newUnidadeCarga} onChange={(e) => setNewUnidadeCarga(e.target.value as UnidadeCarga)}>
+                  <option value="L">Litros (L)</option>
+                  <option value="M3">Metros Cúbicos (m³)</option>
+                  <option value="KG">Quilogramas (kg)</option>
+                  <option value="TON">Toneladas (t)</option>
+                </SelectField>
               </div>
 
               <div className="space-y-1">
@@ -750,7 +918,19 @@ function ViagensContent() {
                 />
               </div>
 
-              <div className="space-y-1 sm:col-span-2">
+              <div className="space-y-1">
+                <label className="font-medium text-muted-foreground">Adiantamento / Vale (R$ — opcional)</label>
+                <Input
+                  type="number"
+                  min={0}
+                  step="0.01"
+                  value={newValorAdiantamento}
+                  onChange={(e) => setNewValorAdiantamento(e.target.value)}
+                  placeholder="0.00"
+                  className="font-mono"
+                />
+              </div>
+              <div className="space-y-1">
                 <label className="font-medium text-muted-foreground">Observações / Carga (opcional)</label>
                 <Input
                   value={newDescricao}
@@ -825,6 +1005,84 @@ function ViagensContent() {
                 </div>
               </div>
 
+              {detailTrip.resumo_financeiro?.acerto &&
+                (detailTrip.resumo_financeiro.acerto.valor_adiantamento > 0 ||
+                  detailTrip.resumo_financeiro.acerto.total_pago_motorista > 0) && (
+                  <div className="rounded-xl border bg-muted/25 p-3 text-xs">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <span className="font-semibold text-foreground">
+                        Acerto / Reembolso do Motorista
+                      </span>
+                      <Badge
+                        className={
+                          detailTrip.resumo_financeiro.acerto.situacao === "REEMBOLSAR_MOTORISTA"
+                            ? "bg-amber-500/15 text-amber-700 dark:text-amber-300"
+                            : detailTrip.resumo_financeiro.acerto.situacao === "DEVOLVER_EMPRESA"
+                              ? "bg-sky-500/15 text-sky-700 dark:text-sky-300"
+                              : "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
+                        }
+                      >
+                        {detailTrip.resumo_financeiro.acerto.situacao === "REEMBOLSAR_MOTORISTA"
+                          ? `Reembolsar ${formatCurrency(detailTrip.resumo_financeiro.acerto.saldo_acerto)} ao motorista`
+                          : detailTrip.resumo_financeiro.acerto.situacao === "DEVOLVER_EMPRESA"
+                            ? `Motorista devolve ${formatCurrency(Math.abs(detailTrip.resumo_financeiro.acerto.saldo_acerto))}`
+                            : "Acerto quitado (R$ 0,00)"}
+                      </Badge>
+                    </div>
+                    <div className="mt-2 grid grid-cols-3 gap-2 font-mono text-[11px] text-muted-foreground">
+                      <div>
+                        Adiantamento:{" "}
+                        <strong className="text-foreground">
+                          {formatCurrency(detailTrip.resumo_financeiro.acerto.valor_adiantamento)}
+                        </strong>
+                      </div>
+                      <div>
+                        Pago Empresa:{" "}
+                        <strong className="text-foreground">
+                          {formatCurrency(detailTrip.resumo_financeiro.acerto.total_pago_empresa)}
+                        </strong>
+                      </div>
+                      <div>
+                        Pago Motorista:{" "}
+                        <strong className="text-foreground">
+                          {formatCurrency(detailTrip.resumo_financeiro.acerto.total_pago_motorista)}
+                        </strong>
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+              {detailTrip.resumo_financeiro?.por_categoria && (
+                <div className="flex flex-wrap gap-2 text-[11px]">
+                  {(Object.keys(detailTrip.resumo_financeiro.por_categoria) as ExpenseCategory[])
+                    .filter((k) => (detailTrip.resumo_financeiro?.por_categoria[k] ?? 0) > 0)
+                    .map((k) => (
+                      <div key={k} className="inline-flex items-center gap-1.5 rounded-lg border bg-muted/20 px-2.5 py-1">
+                        <CategoryPill category={k} />
+                        <span className="font-mono font-semibold tabular-nums">
+                          {formatCurrency(detailTrip.resumo_financeiro?.por_categoria[k] ?? 0)}
+                        </span>
+                      </div>
+                    ))}
+                </div>
+              )}
+
+              {(detailTrip.ponto_intermediario?.nome || detailTrip.regime_carga || detailTrip.capacidade_utilizada) && (
+                <div className="flex flex-wrap gap-2 text-xs">
+                  {detailTrip.ponto_intermediario?.nome && (
+                    <Badge variant="secondary">UP: {detailTrip.ponto_intermediario.nome}</Badge>
+                  )}
+                  {detailTrip.regime_carga && (
+                    <Badge variant="default" className="font-mono">Regime: {detailTrip.regime_carga}</Badge>
+                  )}
+                  {detailTrip.capacidade_utilizada != null && (
+                    <Badge variant="secondary" className="font-mono">
+                      Carga: {detailTrip.capacidade_utilizada.toLocaleString("pt-BR")} {detailTrip.unidade_carga || ""}
+                    </Badge>
+                  )}
+                </div>
+              )}
+
               {detailTrip.descricao && (
                 <div className="rounded-lg border bg-muted/20 px-3 py-2 text-xs text-muted-foreground">
                   <strong className="text-foreground">Observação:</strong> {detailTrip.descricao}
@@ -891,6 +1149,178 @@ function ViagensContent() {
               </DialogFooter>
             </>
           )}
+        </DialogContent>
+      </Dialog>
+
+      {/* Modal Editar Viagem & Trechos Realizados (Verso Doc 38) */}
+      <Dialog open={Boolean(editTrip)} onOpenChange={(open) => !open && setEditTrip(null)}>
+        <DialogContent className="max-h-[90vh] max-w-2xl overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>Editar Viagem &amp; Trechos Realizados</DialogTitle>
+            <DialogDescription>
+              Atualize dados de rota, UP, regime de carga ou adicione múltiplos fretes/trechos realizados dentro deste ciclo.
+            </DialogDescription>
+          </DialogHeader>
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              editTripMutation.mutate();
+            }}
+            className="space-y-3 text-xs"
+          >
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div className="space-y-1">
+                <label className="font-medium text-muted-foreground">Cidade Origem *</label>
+                <Input required value={newOrigCidade} onChange={(e) => setNewOrigCidade(e.target.value)} />
+              </div>
+              <div className="space-y-1">
+                <label className="font-medium text-muted-foreground">UF Origem *</label>
+                <Input required maxLength={2} value={newOrigUf} onChange={(e) => setNewOrigUf(e.target.value.toUpperCase())} className="font-mono uppercase" />
+              </div>
+              <div className="space-y-1">
+                <label className="font-medium text-muted-foreground">Companhia Origem</label>
+                <Input value={newOrigLocal} onChange={(e) => setNewOrigLocal(e.target.value)} />
+              </div>
+              <div className="space-y-1">
+                <label className="font-medium text-muted-foreground">UP / Usina Intermediária</label>
+                <Input value={newUpNome} onChange={(e) => setNewUpNome(e.target.value)} />
+              </div>
+              <div className="space-y-1">
+                <label className="font-medium text-muted-foreground">Cidade Destino *</label>
+                <Input required value={newDestCidade} onChange={(e) => setNewDestCidade(e.target.value)} />
+              </div>
+              <div className="space-y-1">
+                <label className="font-medium text-muted-foreground">UF Destino *</label>
+                <Input required maxLength={2} value={newDestUf} onChange={(e) => setNewDestUf(e.target.value.toUpperCase())} className="font-mono uppercase" />
+              </div>
+              <div className="space-y-1">
+                <label className="font-medium text-muted-foreground">Cliente / Destino Final</label>
+                <Input value={newDestLocal} onChange={(e) => setNewDestLocal(e.target.value)} />
+              </div>
+              <div className="space-y-1">
+                <label className="font-medium text-muted-foreground">Regime de Carga</label>
+                <SelectField value={newRegimeCarga} onChange={(e) => setNewRegimeCarga(e.target.value as RegimeCarga)}>
+                  <option value="">Não informado</option>
+                  <option value="C/C">C/C</option>
+                  <option value="V/C">V/C</option>
+                  <option value="V/V">V/V</option>
+                  <option value="CITY">CITY</option>
+                </SelectField>
+              </div>
+              <div className="space-y-1">
+                <label className="font-medium text-muted-foreground">Carga Utilizada</label>
+                <Input type="number" min={0} value={newCapacidade} onChange={(e) => setNewCapacidade(e.target.value)} className="font-mono" />
+              </div>
+              <div className="space-y-1">
+                <label className="font-medium text-muted-foreground">KM Inicial</label>
+                <Input type="number" min={0} required value={newKmInicial} onChange={(e) => setNewKmInicial(e.target.value)} className="font-mono" />
+              </div>
+              <div className="space-y-1">
+                <label className="font-medium text-muted-foreground">Adiantamento ao Motorista (R$)</label>
+                <Input
+                  type="number"
+                  min={0}
+                  step="0.01"
+                  value={newValorAdiantamento}
+                  onChange={(e) => setNewValorAdiantamento(e.target.value)}
+                  placeholder="0,00"
+                  className="font-mono"
+                />
+              </div>
+              <div className="space-y-1">
+                <label className="font-medium text-muted-foreground">Observações</label>
+                <Input value={newDescricao} onChange={(e) => setNewDescricao(e.target.value)} />
+              </div>
+            </div>
+
+            <div className="space-y-2 rounded-lg border bg-muted/20 p-3">
+              <div className="flex items-center justify-between">
+                <p className="font-semibold text-foreground">Trechos / Fretes Realizados (Verso do Envelope)</p>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  className="h-7 text-xs"
+                  onClick={() =>
+                    setNewTrechos((prev) => [
+                      ...prev,
+                      {
+                        data: new Date().toISOString().slice(0, 10),
+                        origem_cidade: newOrigCidade,
+                        origem_nome: newOrigLocal,
+                        destino_cidade: newDestCidade,
+                        destino_nome: newDestLocal,
+                        capacidade_utilizada: newCapacidade ? Number(newCapacidade) : null,
+                        unidade_carga: newUnidadeCarga,
+                      },
+                    ])
+                  }
+                >
+                  <Plus className="h-3 w-3" /> Adicionar Trecho
+                </Button>
+              </div>
+              {newTrechos.map((t, idx) => (
+                <div key={t._id || idx} className="grid grid-cols-12 gap-1.5 rounded border bg-background p-2">
+                  <Input
+                    type="date"
+                    value={t.data ? toInputDate(t.data) : ""}
+                    onChange={(e) =>
+                      setNewTrechos((prev) => prev.map((it, i) => (i === idx ? { ...it, data: e.target.value } : it)))
+                    }
+                    className="col-span-3 h-7 font-mono text-[11px]"
+                  />
+                  <Input
+                    type="number"
+                    placeholder="Capacidade"
+                    value={t.capacidade_utilizada ?? ""}
+                    onChange={(e) =>
+                      setNewTrechos((prev) =>
+                        prev.map((it, i) =>
+                          i === idx ? { ...it, capacidade_utilizada: e.target.value ? Number(e.target.value) : null } : it,
+                        ),
+                      )
+                    }
+                    className="col-span-2 h-7 font-mono text-[11px]"
+                  />
+                  <Input
+                    placeholder="Origem / Usina"
+                    value={t.origem_nome || t.origem_cidade || ""}
+                    onChange={(e) =>
+                      setNewTrechos((prev) => prev.map((it, i) => (i === idx ? { ...it, origem_nome: e.target.value } : it)))
+                    }
+                    className="col-span-3 h-7 text-[11px]"
+                  />
+                  <Input
+                    placeholder="Destino / Cliente"
+                    value={t.destino_nome || t.destino_cidade || ""}
+                    onChange={(e) =>
+                      setNewTrechos((prev) => prev.map((it, i) => (i === idx ? { ...it, destino_nome: e.target.value } : it)))
+                    }
+                    className="col-span-3 h-7 text-[11px]"
+                  />
+                  <Button
+                    type="button"
+                    size="icon"
+                    variant="ghost"
+                    className="col-span-1 h-7 w-7 text-rose-500"
+                    onClick={() => setNewTrechos((prev) => prev.filter((_, i) => i !== idx))}
+                  >
+                    <Trash2 className="h-3 w-3" />
+                  </Button>
+                </div>
+              ))}
+            </div>
+
+            <DialogFooter>
+              <Button type="button" size="sm" variant="outline" onClick={() => setEditTrip(null)}>
+                Cancelar
+              </Button>
+              <Button type="submit" size="sm" disabled={editTripMutation.isPending}>
+                {editTripMutation.isPending && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                Salvar Alterações
+              </Button>
+            </DialogFooter>
+          </form>
         </DialogContent>
       </Dialog>
 

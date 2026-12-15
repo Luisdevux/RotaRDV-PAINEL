@@ -47,7 +47,9 @@ export function formatDateTime(raw?: string | Date | null): string {
   });
 }
 
-export function toInputDate(d: Date): string {
+export function toInputDate(raw?: Date | string | null): string {
+  const d = parseApiDate(raw);
+  if (!d) return "";
   const yyyy = d.getFullYear();
   const mm = String(d.getMonth() + 1).padStart(2, "0");
   const dd = String(d.getDate()).padStart(2, "0");
@@ -100,6 +102,13 @@ export function formatLiters(value?: number | null): string {
 export function formatLocation(loc?: { cidade?: string; estado?: string } | null): string {
   if (!loc?.cidade) return "—";
   return loc.estado ? `${loc.cidade}/${loc.estado}` : loc.cidade;
+}
+
+export function formatDurationMinutes(minutes?: number | null): string {
+  const total = Math.max(0, Math.round(Number(minutes) || 0));
+  const h = Math.floor(total / 60);
+  const m = total % 60;
+  return `${String(h).padStart(2, "0")}h${String(m).padStart(2, "0")}`;
 }
 
 export const EXPENSE_CATEGORY_META: Record<
