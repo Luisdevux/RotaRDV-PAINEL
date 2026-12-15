@@ -46,6 +46,15 @@ export interface EmpresaConfiguracoes {
     configuracoes_eixos: ConfiguracaoEixo[];
     metas_gerais_por_regime: MetaGeralRegime[];
   };
+  rastreamento?: {
+    ativo: boolean;
+    intervalo_segundos: number;
+    distancia_minima_metros: number;
+    precisao_maxima_metros: number;
+    tolerancia_desvio_km_percentual: number;
+    velocidade_alerta_kmh: number;
+    tempo_minimo_parada_minutos: number;
+  };
 }
 
 export interface PaginatedResponse<T> {
@@ -263,6 +272,14 @@ export interface Despesa {
   data: string;
   local?: string;
   numero_nota?: string;
+  chave_nfe?: string;
+  cnpj_fornecedor?: string;
+  origem_leitura?: "MANUAL" | "QR_CODE" | "OCR";
+  localizacao?: {
+    latitude: number;
+    longitude: number;
+    precisao?: number | null;
+  } | null;
   descricao?: string;
   foto_anexo?: string;
   pago_pelo_motorista?: boolean;
@@ -825,4 +842,89 @@ export interface RdvIntegridadeResponse {
   hash_banco_atual: string;
   assinado_motorista_em: string | null;
   assinado_empresa_em: string | null;
+}
+
+export interface PontoGps {
+  _id: string;
+  latitude: number;
+  longitude: number;
+  precisao: number | null;
+  velocidade_kmh: number | null;
+  altitude: number | null;
+  heading: number | null;
+  capturado_em: string;
+}
+
+export interface ParadaDetectada {
+  inicio: string;
+  fim: string;
+  duracao_minutos: number;
+  latitude: number;
+  longitude: number;
+}
+
+export interface ExcessoVelocidade {
+  capturado_em: string;
+  latitude: number;
+  longitude: number;
+  velocidade_kmh: number;
+  limite_kmh: number;
+}
+
+export interface DespesaGeolocalizada {
+  _id: string;
+  tipo: ExpenseCategory;
+  local: string;
+  valor_total: number;
+  data: string;
+  latitude: number;
+  longitude: number;
+  distancia_trilha_km: number | null;
+  fora_da_rota: boolean;
+}
+
+export interface AlertaAuditoriaRota {
+  codigo: string;
+  severidade: "critical" | "warning" | "info";
+  mensagem: string;
+}
+
+export interface AuditoriaRotaResponse {
+  viagem: {
+    _id: string;
+    status: TripStatus;
+    origem: Localidade;
+    destino: Localidade;
+    km_inicial: number;
+    km_final: number | null;
+    data_inicio: string;
+    data_fim?: string | null;
+    usuario_snapshot: { nome: string; email: string };
+    veiculo_snapshot: { placa: string; modelo: string };
+    meta_snapshot?: MetaSnapshot | null;
+  };
+  status_auditoria_rota: "CONFORME" | "ATENCAO" | "CRITICO" | "SEM_DADOS";
+  total_pontos_brutos: number;
+  total_pontos_validos: number;
+  distancia_gps_km: number;
+  distancia_odometro_km: number | null;
+  distancia_meta_km: number | null;
+  divergencia_odometro_gps_km: number | null;
+  divergencia_odometro_gps_percentual: number | null;
+  divergencia_meta_gps_km: number | null;
+  divergencia_meta_gps_percentual: number | null;
+  velocidade_maxima_kmh: number;
+  velocidade_media_kmh: number;
+  duracao_rastreamento_minutos: number;
+  excessos_velocidade: ExcessoVelocidade[];
+  paradas_detectadas: ParadaDetectada[];
+  despesas_geolocalizadas: DespesaGeolocalizada[];
+  alertas: AlertaAuditoriaRota[];
+  pontos: PontoGps[];
+  parametros_auditoria: {
+    precisao_maxima_metros: number;
+    tolerancia_desvio_km_percentual: number;
+    velocidade_alerta_kmh: number;
+    tempo_minimo_parada_minutos: number;
+  };
 }

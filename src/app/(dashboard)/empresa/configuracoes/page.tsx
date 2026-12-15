@@ -8,6 +8,7 @@ import {
   Clock,
   Fuel,
   Loader2,
+  Navigation,
   Plus,
   Save,
   Search,
@@ -61,6 +62,15 @@ const DEFAULT_CONFIG: EmpresaConfiguracoes = {
       { codigo: "9_EIXOS", label: "9 Eixos", eixos: 9 },
     ],
     metas_gerais_por_regime: [],
+  },
+  rastreamento: {
+    ativo: true,
+    intervalo_segundos: 60,
+    distancia_minima_metros: 250,
+    precisao_maxima_metros: 100,
+    tolerancia_desvio_km_percentual: 15,
+    velocidade_alerta_kmh: 85,
+    tempo_minimo_parada_minutos: 15,
   },
 };
 
@@ -136,6 +146,10 @@ export default function EmpresaConfiguracoesPage() {
             ? emp.configuracoes.combustivel.configuracoes_eixos
             : DEFAULT_CONFIG.combustivel.configuracoes_eixos,
         metas_gerais_por_regime: emp.configuracoes?.combustivel?.metas_gerais_por_regime ?? [],
+      },
+      rastreamento: {
+        ...DEFAULT_CONFIG.rastreamento!,
+        ...(emp.configuracoes?.rastreamento ?? {}),
       },
     });
   }, [empresaQuery.data]);
@@ -316,6 +330,9 @@ export default function EmpresaConfiguracoesPage() {
             </TabsTrigger>
             <TabsTrigger value="rdv">
               <Clock className="mr-1.5 h-3.5 w-3.5" /> Parâmetros RDV / Lei 13.103
+            </TabsTrigger>
+            <TabsTrigger value="rastreamento">
+              <Navigation className="mr-1.5 h-3.5 w-3.5" /> Rastreamento GPS
             </TabsTrigger>
           </TabsList>
 
@@ -854,7 +871,7 @@ export default function EmpresaConfiguracoesPage() {
                     disabled={paramsDisabled}
                     value={config.rdv.telefone_emergencia}
                     onChange={(e) => setConfig((p) => ({ ...p, rdv: { ...p.rdv, telefone_emergencia: e.target.value } }))}
-                    placeholder="(69) 2101-0505"
+                    placeholder="(00) 0000-0000"
                     className="font-mono"
                   />
                 </div>
@@ -874,6 +891,160 @@ export default function EmpresaConfiguracoesPage() {
                     onChange={(e) => setConfig((p) => ({ ...p, rdv: { ...p.rdv, revisao_documento: e.target.value } }))}
                     placeholder="Rev. 04"
                   />
+                </div>
+              </CardContent>
+            </Card>
+          </TabsContent>
+
+          <TabsContent value="rastreamento">
+            <Card>
+              <CardHeader>
+                <CardTitle className="text-base">Geolocalização em Segundo Plano &amp; Auditoria de Rotas</CardTitle>
+                <CardDescription>
+                  Defina como o aplicativo mobile captura a trilha GPS durante viagens em andamento e quais tolerâncias geram alertas automáticos de desvio.
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-5 text-xs">
+                <div className="flex items-center justify-between rounded-xl border p-3.5">
+                  <div>
+                    <div className="font-semibold text-foreground">Habilitar rastreamento GPS em viagens ativas</div>
+                    <div className="text-muted-foreground">
+                      Captura trilha em segundo plano somente enquanto houver viagem em andamento (offline-first).
+                    </div>
+                  </div>
+                  <Switch
+                    disabled={paramsDisabled}
+                    checked={config.rastreamento?.ativo ?? true}
+                    onCheckedChange={(checked) =>
+                      setConfig((p) => ({
+                        ...p,
+                        rastreamento: { ...(p.rastreamento ?? DEFAULT_CONFIG.rastreamento!), ativo: checked },
+                      }))
+                    }
+                  />
+                </div>
+
+                <div className="grid gap-4 sm:grid-cols-3">
+                  <div className="space-y-1">
+                    <label className="font-medium text-muted-foreground">Intervalo entre capturas (seg)</label>
+                    <Input
+                      type="number"
+                      min={15}
+                      max={600}
+                      disabled={paramsDisabled}
+                      value={config.rastreamento?.intervalo_segundos ?? 60}
+                      onChange={(e) =>
+                        setConfig((p) => ({
+                          ...p,
+                          rastreamento: {
+                            ...(p.rastreamento ?? DEFAULT_CONFIG.rastreamento!),
+                            intervalo_segundos: Number(e.target.value),
+                          },
+                        }))
+                      }
+                      className="font-mono"
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <label className="font-medium text-muted-foreground">Distância mínima (metros)</label>
+                    <Input
+                      type="number"
+                      min={50}
+                      max={5000}
+                      disabled={paramsDisabled}
+                      value={config.rastreamento?.distancia_minima_metros ?? 250}
+                      onChange={(e) =>
+                        setConfig((p) => ({
+                          ...p,
+                          rastreamento: {
+                            ...(p.rastreamento ?? DEFAULT_CONFIG.rastreamento!),
+                            distancia_minima_metros: Number(e.target.value),
+                          },
+                        }))
+                      }
+                      className="font-mono"
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <label className="font-medium text-muted-foreground">Precisão máxima aceita (m)</label>
+                    <Input
+                      type="number"
+                      min={10}
+                      max={500}
+                      disabled={paramsDisabled}
+                      value={config.rastreamento?.precisao_maxima_metros ?? 100}
+                      onChange={(e) =>
+                        setConfig((p) => ({
+                          ...p,
+                          rastreamento: {
+                            ...(p.rastreamento ?? DEFAULT_CONFIG.rastreamento!),
+                            precisao_maxima_metros: Number(e.target.value),
+                          },
+                        }))
+                      }
+                      className="font-mono"
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <label className="font-medium text-muted-foreground">Tolerância de desvio KM (%)</label>
+                    <Input
+                      type="number"
+                      min={1}
+                      max={100}
+                      disabled={paramsDisabled}
+                      value={config.rastreamento?.tolerancia_desvio_km_percentual ?? 15}
+                      onChange={(e) =>
+                        setConfig((p) => ({
+                          ...p,
+                          rastreamento: {
+                            ...(p.rastreamento ?? DEFAULT_CONFIG.rastreamento!),
+                            tolerancia_desvio_km_percentual: Number(e.target.value),
+                          },
+                        }))
+                      }
+                      className="font-mono"
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <label className="font-medium text-muted-foreground">Alerta de velocidade (km/h)</label>
+                    <Input
+                      type="number"
+                      min={30}
+                      max={140}
+                      disabled={paramsDisabled}
+                      value={config.rastreamento?.velocidade_alerta_kmh ?? 85}
+                      onChange={(e) =>
+                        setConfig((p) => ({
+                          ...p,
+                          rastreamento: {
+                            ...(p.rastreamento ?? DEFAULT_CONFIG.rastreamento!),
+                            velocidade_alerta_kmh: Number(e.target.value),
+                          },
+                        }))
+                      }
+                      className="font-mono"
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <label className="font-medium text-muted-foreground">Parada mínima detectada (min)</label>
+                    <Input
+                      type="number"
+                      min={5}
+                      max={180}
+                      disabled={paramsDisabled}
+                      value={config.rastreamento?.tempo_minimo_parada_minutos ?? 15}
+                      onChange={(e) =>
+                        setConfig((p) => ({
+                          ...p,
+                          rastreamento: {
+                            ...(p.rastreamento ?? DEFAULT_CONFIG.rastreamento!),
+                            tempo_minimo_parada_minutos: Number(e.target.value),
+                          },
+                        }))
+                      }
+                      className="font-mono"
+                    />
+                  </div>
                 </div>
               </CardContent>
             </Card>

@@ -13,6 +13,7 @@ import {
   FileSpreadsheet,
   Gauge,
   Loader2,
+  Navigation,
   Plus,
   Receipt,
   Route,
@@ -29,6 +30,7 @@ import {
   TripStatusPill,
 } from "@/components/domain/LogisticsUi";
 import { PageHeader } from "@/components/layout/PageHeader";
+import { RouteAuditModal } from "@/components/viagens/route-audit-modal";
 import { UserAvatar } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -53,7 +55,7 @@ import { useConfirm } from "@/core/providers/ConfirmProvider";
 import { useTenant } from "@/core/providers/TenantProvider";
 import { queryKeys } from "@/core/query/query-client";
 import { downloadCsv } from "@/core/utils/export-csv";
-import { exportEnvelopeDoc38Pdf, exportTripRdvPdf } from "@/core/utils/export-pdf";
+import { exportEnvelopeConsolidadoPdf, exportTripRdvPdf } from "@/core/utils/export-pdf";
 import {
   EXPENSE_CATEGORY_META,
   formatConsumption,
@@ -97,6 +99,7 @@ function ViagensContent() {
   const [createOpen, setCreateOpen] = React.useState(false);
   const [editTrip, setEditTrip] = React.useState<Viagem | null>(null);
   const [detailTrip, setDetailTrip] = React.useState<Viagem | null>(null);
+  const [routeAuditTripId, setRouteAuditTripId] = React.useState<string | null>(null);
   const [finishTrip, setFinishTrip] = React.useState<Viagem | null>(null);
   const [cancelTrip, setCancelTrip] = React.useState<Viagem | null>(null);
   const [envelopeLoading, setEnvelopeLoading] = React.useState(false);
@@ -291,9 +294,9 @@ function ViagensContent() {
         data_inicio: dataInicio || undefined,
         data_fim: dataFim || undefined,
       });
-      await exportEnvelopeDoc38Pdf(envelope);
+      await exportEnvelopeConsolidadoPdf(envelope);
       toast.success(
-        `Envelope Doc 38 emitido (${envelope.frente_abastecimentos.length} abastecimentos, ${envelope.verso_viagens_realizadas.length} viagens)!`,
+        `Relatório consolidado emitido (${envelope.frente_abastecimentos.length} abastecimentos, ${envelope.verso_viagens_realizadas.length} viagens)!`,
       );
     } catch (err) {
       toast.error(err instanceof ApiClientError ? err.message : "Erro ao gerar Envelope PDF.");
@@ -417,7 +420,7 @@ function ViagensContent() {
           <>
             <Button size="sm" variant="outline" onClick={() => void handleExportEnvelopePdf()} disabled={envelopeLoading}>
               {envelopeLoading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <FileSpreadsheet className="h-3.5 w-3.5" />}
-              Envelope Doc 38 (PDF)
+              Relatório Consolidado (PDF)
             </Button>
             <Button size="sm" variant="outline" onClick={() => void handleExportCsv()}>
               <Download className="h-3.5 w-3.5" /> Exportar CSV
@@ -582,6 +585,15 @@ function ViagensContent() {
                         <Button size="sm" variant="outline" className="h-7.5 px-2.5 text-xs" onClick={() => setDetailTrip(v)}>
                           <Eye className="h-3.5 w-3.5" /> Detalhes
                         </Button>
+                        <Button
+                          size="icon"
+                          variant="outline"
+                          className="h-7.5 w-7.5 text-blue-600"
+                          title="Auditoria GPS da rota"
+                          onClick={() => setRouteAuditTripId(v._id)}
+                        >
+                          <Navigation className="h-3.5 w-3.5" />
+                        </Button>
                         {v.status === "em_andamento" && (
                           <Button
                             size="icon"
@@ -679,6 +691,15 @@ function ViagensContent() {
                               onClick={() => setDetailTrip(v)}
                             >
                               <Eye className="h-3.5 w-3.5" />
+                            </Button>
+                            <Button
+                              size="icon"
+                              variant="ghost"
+                              className="h-7 w-7 text-blue-600 hover:bg-blue-500/10 hover:text-blue-600 dark:text-blue-400"
+                              title="Auditoria automática de rota (GPS)"
+                              onClick={() => setRouteAuditTripId(v._id)}
+                            >
+                              <Navigation className="h-3.5 w-3.5" />
                             </Button>
                             <Button
                               size="icon"
@@ -839,11 +860,11 @@ function ViagensContent() {
               </div>
               <div className="space-y-1">
                 <label className="font-medium text-muted-foreground">Base / Companhia Origem (opcional)</label>
-                <Input value={newOrigLocal} onChange={(e) => setNewOrigLocal(e.target.value)} placeholder="Ex: Inpasa / Base Ipiranga" />
+                <Input value={newOrigLocal} onChange={(e) => setNewOrigLocal(e.target.value)} placeholder="Ex: Base de Carregamento / Terminal" />
               </div>
               <div className="space-y-1">
                 <label className="font-medium text-muted-foreground">UP / Usina Intermediária (opcional)</label>
-                <Input value={newUpNome} onChange={(e) => setNewUpNome(e.target.value)} placeholder="Ex: FS Sorriso / Usimat / Coprodia" />
+                <Input value={newUpNome} onChange={(e) => setNewUpNome(e.target.value)} placeholder="Ex: Unidade Produtora / Ponto de Carga" />
               </div>
 
               <div className="space-y-1">
@@ -863,7 +884,7 @@ function ViagensContent() {
               </div>
               <div className="space-y-1">
                 <label className="font-medium text-muted-foreground">Cliente / Destino Final (opcional)</label>
-                <Input value={newDestLocal} onChange={(e) => setNewDestLocal(e.target.value)} placeholder="Ex: M1 Posto / Ipiranga PVH" />
+                <Input value={newDestLocal} onChange={(e) => setNewDestLocal(e.target.value)} placeholder="Ex: Terminal / Posto de Descarga" />
               </div>
               <div className="space-y-1">
                 <label className="font-medium text-muted-foreground">Regime de Carga (Metas)</label>
@@ -1152,7 +1173,7 @@ function ViagensContent() {
         </DialogContent>
       </Dialog>
 
-      {/* Modal Editar Viagem & Trechos Realizados (Verso Doc 38) */}
+      {/* Modal Editar Viagem & Trechos Realizados */}
       <Dialog open={Boolean(editTrip)} onOpenChange={(open) => !open && setEditTrip(null)}>
         <DialogContent className="max-h-[90vh] max-w-2xl overflow-y-auto">
           <DialogHeader>
@@ -1414,6 +1435,10 @@ function ViagensContent() {
           </form>
         </DialogContent>
       </Dialog>
+      <RouteAuditModal
+        viagemId={routeAuditTripId}
+        onClose={() => setRouteAuditTripId(null)}
+      />
     </div>
   );
 }
