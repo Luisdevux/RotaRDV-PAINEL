@@ -243,13 +243,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               <LogOut className="h-3.5 w-3.5" />
             </button>
           </div>
-          <div className="mt-2.5 flex items-center justify-between gap-2 border-t border-white/10 pt-2">
+          <div className="mt-2.5 flex items-center gap-2 border-t border-white/10 pt-2">
             <span className="inline-flex items-center rounded-full bg-[#FF851A]/15 px-2 py-0.5 text-[10px] font-semibold text-[#FFA857]">
               {user?.role ? ROLE_LABELS[user.role] : "—"}
-            </span>
-            <span className="inline-flex items-center gap-1.5 truncate text-[10px] font-medium text-emerald-400">
-              <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
-              Operação ativa
             </span>
           </div>
         </div>
