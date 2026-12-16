@@ -1,17 +1,11 @@
 import type { Metadata } from "next";
-import { Inter, JetBrains_Mono, Lexend } from "next/font/google";
+import { JetBrains_Mono, Lexend } from "next/font/google";
 import { Providers } from "@/core/providers/Providers";
 import "./globals.css";
 
-const inter = Inter({
-  subsets: ["latin"],
-  variable: "--font-inter",
-  display: "swap",
-});
-
 const lexend = Lexend({
   subsets: ["latin"],
-  weight: ["400", "500", "600", "700"],
+  weight: ["300", "400", "500", "600", "700"],
   variable: "--font-lexend",
   display: "swap",
 });
@@ -32,7 +26,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html
       lang="pt-BR"
-      className={`${inter.variable} ${lexend.variable} ${jetbrainsMono.variable}`}
+      className={`${lexend.variable} ${jetbrainsMono.variable}`}
       suppressHydrationWarning
     >
       <body>
